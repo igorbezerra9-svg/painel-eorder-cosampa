@@ -271,11 +271,11 @@
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
     📅 Acréscimo de Carga
   </button>
+  <button id="tab-equipes" onclick="setTab('equipes')"
+    style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
+    👷 Equipes
+  </button>
 </div>
-
-<!-- Faixa: equipe que chegou do eOrder e o painel nao conhece (sem supervisor no SUPERVISOR_MAP
-     nem no cadastro do Supabase). Fica em todas as abas porque o problema afeta todas. -->
-<div id="eqsup-faixa" style="display:none;background:#fff8e6;border-bottom:1px solid #f0d58c;color:#5a4500;padding:9px 16px;font-size:12.5px;"></div>
 
 <!-- ══ PAINEL GERENCIAL ══ -->
 <div id="painel-section" class="tab-section" style="display:none;width:100%;box-sizing:border-box;">
@@ -1485,21 +1485,21 @@
 </div>
 
 <!-- MODAL: pausar/retomar os avisos de prazo (pede a senha) -->
-<!-- MODAL: cadastro de supervisor de equipe (salva no Supabase, sem commit) -->
-<div id="eqsup-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;">
-  <div style="background:#fff;border-radius:14px;width:100%;max-width:560px;padding:20px 22px;box-shadow:0 8px 40px rgba(0,0,0,.3);">
-    <div style="font-size:16px;font-weight:700;color:#0d1b2a;margin-bottom:4px;">👷 Equipes sem supervisor</div>
-    <div style="font-size:12px;color:#7a8aaa;margin-bottom:14px;">
-      Enquanto a equipe nao tem supervisor ela fica fora dos filtros, do ranking por supervisor e da meta por moto.
-      O cadastro vai pro Supabase e vale pro painel, pra capa de rota e pro aviso do WhatsApp — nao precisa de nova versao do sistema.
+<!-- ══ EQUIPES: cadastro de supervisor. Era uma faixa no topo; virou aba porque o painel
+     fica numa TV e a faixa tomava a primeira linha da tela o tempo todo. ══ -->
+<div id="equipes-section" class="tab-section" style="display:none;width:100%;box-sizing:border-box;">
+  <div style="background:var(--white);border-radius:14px;padding:20px 22px;box-shadow:0 1px 3px rgba(0,0,0,.08);max-width:920px;">
+    <div style="font-size:16px;font-weight:700;color:#0d1b2a;">👷 Equipes sem supervisor</div>
+    <div style="font-size:12px;color:#7a8aaa;margin:6px 0 2px;line-height:1.5;">
+      Enquanto a equipe não tem supervisor ela fica de fora dos filtros, do ranking por supervisor e da meta por moto.
+      O cadastro vai pro Supabase e vale pro painel, pra capa de rota e pro aviso do WhatsApp — não precisa de versão nova do sistema.
     </div>
     <div id="eqsup-pendentes"></div>
-    <div id="eqsup-cadastradas"></div>
-    <div id="eqsup-erro" style="font-size:12px;color:#c0392b;min-height:16px;margin-top:8px;"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
-      <button onclick="eqsupFechar()" style="background:transparent;border:1px solid var(--gray-200);color:var(--gray-700);border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;">Fechar</button>
-      <button id="eqsup-salvar" onclick="eqsupSalvar()" style="background:var(--navy);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;">Salvar</button>
+    <div id="eqsup-erro" style="font-size:12px;color:#c0392b;min-height:16px;margin-top:10px;"></div>
+    <div style="margin-top:4px;">
+      <button id="eqsup-salvar" onclick="eqsupSalvar()" style="background:var(--navy);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13px;font-weight:700;cursor:pointer;">Salvar</button>
     </div>
+    <div id="eqsup-cadastradas"></div>
   </div>
 </div>
 
@@ -1606,16 +1606,20 @@ const SUPERVISOR_MAP = {
 // ══ CADASTRO DE SUPERVISOR DE EQUIPE (Supabase: snapshots, regiao 'Equipes_Supervisor') ══
 // Equipe nova chega do eOrder sem estar no SUPERVISOR_MAP, getSupervisor devolvia '' e ela
 // sumia CALADA de tres lugares: dos filtros de Supervisor (equipe sem supervisor nunca esta
-// na lista de marcados), do agrupamento por supervisor (que tem um `if (!sup) return`) e da
+// na lista de marcados), do ranking por supervisor (que tem um `if (!sup) return`) e da
 // meta por moto (sem supervisor nao tem regiao, entao caia em "extra").
-// Agora todo codigo que o painel nao reconhece aparece numa faixa no topo e pode ser
-// cadastrado na hora, sem commit: o cadastro mora no Supabase e e aplicado por cima do
-// SUPERVISOR_MAP, de modo que tudo que ja lia o mapa passa a enxergar a equipe nova.
-// A capa de rota e o eorder_alertas.py leem a MESMA regiao -- se mudar o formato aqui,
-// mude nos tres, senao os numeros divergem entre painel, capa e aviso do WhatsApp.
+// O aviso fica na ABA Equipes, com um contador no nome, e nao numa faixa no topo: o painel
+// vive numa TV e a faixa roubava a primeira linha da tela o tempo todo.
+// O contador conta so MM e LB, que sao os tipos que entram em filtro, ranking e meta. Tipo
+// de fora da estrutura (RD, TR) aparece na aba, em separado, e pode ser marcado
+// "nao se aplica" -- isso fica salvo, entao some de vez e nao volta a cobrar.
+// O cadastro e aplicado por cima do SUPERVISOR_MAP, de modo que tudo que ja lia o mapa passa
+// a enxergar a equipe. A capa de rota e o eorder_alertas.py leem a MESMA regiao -- se mudar
+// o formato aqui, mude nos tres, senao os numeros divergem entre painel, capa e WhatsApp.
 const EQSUP = {
-  extra: {},                 // { 'CPS-MM-12B': 'Cirllek Nepomuceno' } -- so o que veio do cadastro
-  bases: {},                 // { 'Supervisor novo': 'Campos Sales' } -- base de supervisor que nao esta no COMERCIAL_SUP_BASE
+  extra: {},                 // { 'CPS-MM-12B': 'Cirllek Nepomuceno' } -- o que veio do cadastro
+  bases: {},                 // { 'Supervisor novo': 'Campos Sales' } -- base de supervisor fora do COMERCIAL_SUP_BASE
+  ignoradas: new Set(),      // codigos marcados "nao se aplica"
   desconhecidas: new Set(),  // codigos que apareceram nos dados e ninguem conhece
   carregado: false,
   timer: null,
@@ -1632,13 +1636,28 @@ function getSupervisor(cod) {
   if (!sup && !EQSUP.desconhecidas.has(cod)) {
     EQSUP.desconhecidas.add(cod);
     clearTimeout(EQSUP.timer);
-    EQSUP.timer = setTimeout(eqsupRenderFaixa, 400);   // uma renderizacao por lote, nao uma por linha
+    EQSUP.timer = setTimeout(eqsupAtualizarAba, 400);   // uma atualizacao por lote, nao uma por linha
   }
   return sup;
 }
 
+function eqsupTipo(cod) {
+  const m = /-([A-Z]{2,3})-/.exec(String(cod || ''));
+  return m ? m[1] : '';
+}
+
 function eqsupPendentes() {
-  return Array.from(EQSUP.desconhecidas).filter(c => !SUPERVISOR_MAP[c]).sort();
+  return Array.from(EQSUP.desconhecidas)
+    .filter(c => !SUPERVISOR_MAP[c] && !EQSUP.ignoradas.has(c)).sort();
+}
+
+// So MM e LB contam: sao os tipos que entram em filtro, ranking e meta por moto.
+function eqsupPendentesEstrutura() {
+  return eqsupPendentes().filter(c => ['MM', 'LB'].includes(eqsupTipo(c)));
+}
+
+function eqsupPendentesOutros() {
+  return eqsupPendentes().filter(c => !['MM', 'LB'].includes(eqsupTipo(c)));
 }
 
 function eqsupSupervisoresConhecidos() {
@@ -1649,9 +1668,11 @@ function eqsupSupervisoresConhecidos() {
 // SUPERVISOR_MAP: comercialMotosPorBase varre Object.keys(SUPERVISOR_MAP), entao a moto
 // cadastrada aqui precisa estar la pra entrar na divisao da meta.
 function eqsupAplicar(lista) {
-  EQSUP.extra = {}; EQSUP.bases = {};
+  EQSUP.extra = {}; EQSUP.bases = {}; EQSUP.ignoradas = new Set();
   (Array.isArray(lista) ? lista : []).forEach(e => {
-    if (!e || !e.codigo || !e.supervisor) return;
+    if (!e || !e.codigo) return;
+    if (e.ignorar) { EQSUP.ignoradas.add(e.codigo); return; }
+    if (!e.supervisor) return;
     EQSUP.extra[e.codigo] = e.supervisor;
     SUPERVISOR_MAP[e.codigo] = e.supervisor;
     EQSUP.desconhecidas.delete(e.codigo);
@@ -1698,71 +1719,101 @@ function eqsupInjetarSupervisores() {
   });
 }
 
-function eqsupRenderFaixa() {
-  const el = document.getElementById('eqsup-faixa');
-  if (!el) return;
-  const p = eqsupPendentes();
-  if (!p.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
-  const mostra = p.slice(0, 6).map(eqsupEsc).join(' · ') + (p.length > 6 ? ' · +' + (p.length - 6) : '');
-  el.style.display = 'block';
-  el.innerHTML = '⚠ <b>' + p.length + (p.length > 1 ? ' equipes sem supervisor' : ' equipe sem supervisor') + '</b>' +
-    ' — fica de fora dos filtros, do ranking por supervisor e da meta por moto: ' +
-    '<span style="font-family:monospace;font-weight:700;">' + mostra + '</span>' +
-    '<button onclick="eqsupAbrir()" style="margin-left:10px;background:var(--navy);color:#fff;border:none;border-radius:8px;padding:5px 14px;font-size:11.5px;font-weight:700;cursor:pointer;">Cadastrar</button>';
+// O contador fica no nome da aba. Zero pendentes = so o nome, sem numero.
+function eqsupAtualizarAba() {
+  const btn = document.getElementById('tab-equipes');
+  if (btn) {
+    const n = eqsupPendentesEstrutura().length;
+    btn.textContent = '👷 Equipes' + (n ? ' (' + n + ')' : '');
+  }
+  if (document.getElementById('equipes-section') &&
+      document.getElementById('equipes-section').style.display !== 'none') eqsupRenderAba();
 }
 
-function eqsupAbrir() {
-  const p = eqsupPendentes();
+function eqsupLinha(cod) {
   const sups = eqsupSupervisoresConhecidos();
-  const linhas = p.map(function (cod) {
-    const opc = sups.map(s => '<option value="' + eqsupEsc(s) + '">' + eqsupEsc(s) + '</option>').join('');
-    const bases = COMERCIAL_BASES.map(b => '<option value="' + eqsupEsc(b.chave) + '">' + eqsupEsc(b.longo) + '</option>').join('');
-    return '<tr>' +
-      '<td style="padding:7px 8px;font-family:monospace;font-weight:700;white-space:nowrap;vertical-align:top;">' + eqsupEsc(cod) + '</td>' +
-      '<td style="padding:7px 8px;">' +
-        '<select id="eqsup-sel-' + eqsupEsc(cod) + '" onchange="eqsupTrocouSup(this, this.dataset.cod)" data-cod="' + eqsupEsc(cod) + '" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;min-width:190px;">' +
-          '<option value="">— escolher —</option>' + opc + '<option value="__novo__">— supervisor novo —</option>' +
-        '</select>' +
-        '<div id="eqsup-novo-' + eqsupEsc(cod) + '" style="display:none;margin-top:6px;">' +
-          '<input id="eqsup-nome-' + eqsupEsc(cod) + '" type="text" placeholder="Nome do supervisor" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;width:190px;">' +
-          '<select id="eqsup-base-' + eqsupEsc(cod) + '" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;margin-left:6px;">' + bases + '</select>' +
-          '<div style="font-size:11px;color:#98a4b8;margin-top:4px;">A regiao so e pedida pra supervisor novo: pros que ja existem ela vem do cadastro da meta por moto.</div>' +
-        '</div>' +
-      '</td></tr>';
-  }).join('');
+  const opc = sups.map(s => '<option value="' + eqsupEsc(s) + '">' + eqsupEsc(s) + '</option>').join('');
+  const bases = COMERCIAL_BASES.map(b => '<option value="' + eqsupEsc(b.chave) + '">' + eqsupEsc(b.longo) + '</option>').join('');
+  const tipo = eqsupTipo(cod) || '—';
+  return '<tr>' +
+    '<td style="padding:7px 8px;font-family:monospace;font-weight:700;white-space:nowrap;vertical-align:top;">' + eqsupEsc(cod) + '</td>' +
+    '<td style="padding:7px 8px;vertical-align:top;color:#7a8aaa;">' + eqsupEsc(tipo) + '</td>' +
+    '<td style="padding:7px 8px;">' +
+      '<select id="eqsup-sel-' + eqsupEsc(cod) + '" data-cod="' + eqsupEsc(cod) + '" onchange="eqsupTrocouSup(this, this.dataset.cod)" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;min-width:190px;">' +
+        '<option value="">— escolher —</option>' + opc + '<option value="__novo__">— supervisor novo —</option>' +
+      '</select>' +
+      '<div id="eqsup-novo-' + eqsupEsc(cod) + '" style="display:none;margin-top:6px;">' +
+        '<input id="eqsup-nome-' + eqsupEsc(cod) + '" type="text" placeholder="Nome do supervisor" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;width:190px;">' +
+        '<select id="eqsup-base-' + eqsupEsc(cod) + '" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;margin-left:6px;">' + bases + '</select>' +
+        '<div style="font-size:11px;color:#98a4b8;margin-top:4px;">A regiao so e pedida pra supervisor novo: pros que ja existem ela vem do cadastro da meta por moto.</div>' +
+      '</div>' +
+    '</td>' +
+    '<td style="padding:7px 8px;vertical-align:top;">' +
+      '<button onclick="eqsupIgnorar(this.dataset.cod)" data-cod="' + eqsupEsc(cod) + '" title="Some da lista pra sempre, aqui, na capa de rota e no aviso do WhatsApp" ' +
+      'style="background:transparent;border:1px solid var(--gray-200);color:#7a8aaa;border-radius:7px;padding:4px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">nao se aplica</button>' +
+    '</td></tr>';
+}
+
+function eqsupTabela(codigos, titulo, aviso) {
+  if (!codigos.length) return '';
+  return '<div style="font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin:18px 0 2px;">' + titulo + '</div>' +
+    (aviso ? '<div style="font-size:11.5px;color:#98a4b8;margin-bottom:6px;">' + aviso + '</div>' : '') +
+    '<table style="border-collapse:collapse;width:100%;"><thead><tr>' +
+    ['Equipe', 'Tipo', 'Supervisor', ''].map(h => '<th style="text-align:left;padding:6px 8px;font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;">' + h + '</th>').join('') +
+    '</tr></thead><tbody>' + codigos.map(eqsupLinha).join('') + '</tbody></table>';
+}
+
+function eqsupRenderAba() {
+  const estrutura = eqsupPendentesEstrutura();
+  const outros = eqsupPendentesOutros();
+  const alvo = document.getElementById('eqsup-pendentes');
+  if (!alvo) return;
+  alvo.innerHTML = (estrutura.length || outros.length)
+    ? eqsupTabela(estrutura, 'Da estrutura (MM e LB) · ' + estrutura.length,
+        'Estas entram em filtro, ranking e meta por moto. Sao elas que o contador da aba conta.') +
+      eqsupTabela(outros, 'Outros tipos · ' + outros.length,
+        'Tipos de fora da estrutura de moto e carro. Nao contam no numero da aba; se nao forem do comercial, marque "nao se aplica".')
+    : '<div style="color:#1a7a40;font-weight:600;padding:8px 0;">Nenhuma equipe pendente. 👍</div>';
+
   const jaTem = Object.keys(EQSUP.extra).sort();
-  document.getElementById('eqsup-pendentes').innerHTML = p.length
-    ? '<table style="border-collapse:collapse;width:100%;"><thead><tr>' +
-      '<th style="text-align:left;padding:6px 8px;font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;">Equipe</th>' +
-      '<th style="text-align:left;padding:6px 8px;font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;">Supervisor</th>' +
-      '</tr></thead><tbody>' + linhas + '</tbody></table>'
-    : '<div style="color:#1a7a40;font-weight:600;">Nenhuma equipe pendente.</div>';
-  document.getElementById('eqsup-cadastradas').innerHTML = jaTem.length
-    ? '<div style="font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin:16px 0 6px;">Ja cadastradas aqui (' + jaTem.length + ')</div>' +
+  const ign = Array.from(EQSUP.ignoradas).sort();
+  let h = '';
+  if (jaTem.length) {
+    h += '<div style="font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin:22px 0 6px;">Cadastradas aqui (' + jaTem.length + ')</div>' +
       jaTem.map(c => '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f2f6;">' +
         '<span style="font-family:monospace;font-weight:700;min-width:120px;">' + eqsupEsc(c) + '</span>' +
         '<span style="flex:1;">' + eqsupEsc(EQSUP.extra[c]) + (EQSUP.bases[EQSUP.extra[c]] ? ' <span style="color:#98a4b8;">(' + eqsupEsc(EQSUP.bases[EQSUP.extra[c]]) + ')</span>' : '') + '</span>' +
         '<button onclick="eqsupRemover(this.dataset.cod)" data-cod="' + eqsupEsc(c) + '" style="background:transparent;border:1px solid var(--gray-200);color:#c0392b;border-radius:7px;padding:3px 10px;font-size:11px;cursor:pointer;">Remover</button>' +
-      '</div>').join('')
-    : '';
+      '</div>').join('');
+  }
+  if (ign.length) {
+    h += '<div style="font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin:22px 0 6px;">Marcadas "nao se aplica" (' + ign.length + ')</div>' +
+      ign.map(c => '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f2f6;color:#98a4b8;">' +
+        '<span style="font-family:monospace;font-weight:700;min-width:120px;">' + eqsupEsc(c) + '</span>' +
+        '<span style="flex:1;">fora da estrutura de supervisor</span>' +
+        '<button onclick="eqsupRemover(this.dataset.cod)" data-cod="' + eqsupEsc(c) + '" style="background:transparent;border:1px solid var(--gray-200);color:#c0392b;border-radius:7px;padding:3px 10px;font-size:11px;cursor:pointer;">Voltar a cobrar</button>' +
+      '</div>').join('');
+  }
+  document.getElementById('eqsup-cadastradas').innerHTML = h;
   document.getElementById('eqsup-erro').textContent = '';
-  document.getElementById('eqsup-modal').style.display = 'flex';
+  const btn = document.getElementById('eqsup-salvar');
+  if (btn) btn.style.display = (estrutura.length || outros.length) ? 'inline-block' : 'none';
 }
-
-function eqsupFechar() { document.getElementById('eqsup-modal').style.display = 'none'; }
 
 function eqsupTrocouSup(sel, cod) {
   const bloco = document.getElementById('eqsup-novo-' + cod);
   if (bloco) bloco.style.display = sel.value === '__novo__' ? 'block' : 'none';
 }
 
-// Lista inteira = o que ja estava cadastrado + o que foi escolhido agora.
+// Lista inteira = o que ja estava cadastrado (supervisor e "nao se aplica") + o que entrou agora.
 function eqsupListaAtual() {
-  return Object.keys(EQSUP.extra).map(c => {
+  const out = Object.keys(EQSUP.extra).map(c => {
     const reg = { codigo: c, supervisor: EQSUP.extra[c] };
     if (EQSUP.bases[EQSUP.extra[c]]) reg.base = EQSUP.bases[EQSUP.extra[c]];
     return reg;
   });
+  EQSUP.ignoradas.forEach(c => out.push({ codigo: c, ignorar: true }));
+  return out;
 }
 
 async function eqsupGravar(lista, msgOk) {
@@ -1781,9 +1832,9 @@ async function eqsupSalvar() {
   erro.textContent = '';
   const lista = eqsupListaAtual();
   let novos = 0;
-  const pendentes = eqsupPendentes();
-  for (let i = 0; i < pendentes.length; i++) {
-    const cod = pendentes[i];
+  const pend = eqsupPendentes();
+  for (let i = 0; i < pend.length; i++) {
+    const cod = pend[i];
     const sel = document.getElementById('eqsup-sel-' + cod);
     if (!sel || !sel.value) continue;
     let supervisor = sel.value, base = '';
@@ -1803,10 +1854,19 @@ async function eqsupSalvar() {
   btn.disabled = true; btn.textContent = 'Salvando...';
   try {
     await eqsupGravar(lista, '✔ Cadastrado. Recarregando pra recalcular os numeros...');
-    eqsupFechar();
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Salvar';
     erro.textContent = 'Erro ao salvar -- tenta de novo';
+  }
+}
+
+async function eqsupIgnorar(cod) {
+  const lista = eqsupListaAtual().filter(r => r.codigo !== cod);
+  lista.push({ codigo: cod, ignorar: true });
+  try {
+    await eqsupGravar(lista, '✔ ' + cod + ' nao vai mais aparecer. Recarregando...');
+  } catch (e) {
+    document.getElementById('eqsup-erro').textContent = 'Erro ao salvar -- tenta de novo';
   }
 }
 
@@ -2196,7 +2256,8 @@ function setTab(tab) {
   document.getElementById('prazo-section').style.display = tab === 'prazo' ? 'block' : 'none';
   document.getElementById('plc-section').style.display = tab === 'plc' ? 'block' : 'none';
   document.getElementById('controle-section').style.display = tab === 'controle' ? 'block' : 'none';
-  ['painel','execucao','operacional','comercial','prazo','controle','plc'].forEach(t => {
+  document.getElementById('equipes-section').style.display = tab === 'equipes' ? 'block' : 'none';
+  ['painel','execucao','operacional','comercial','prazo','controle','plc','equipes'].forEach(t => {
     const on = t === tab;
     const btn = document.getElementById('tab-' + t);
     btn.style.color = on ? '#e8a020' : '#8097b8';
@@ -2210,6 +2271,7 @@ function setTab(tab) {
   if (tab === 'prazo') prazoCarregar();
   if (tab === 'plc') { plcCarregar(); sdjCarregar(); }
   if (tab === 'controle') controleCarregar();
+  if (tab === 'equipes') eqsupRenderAba();
   atualizarIndicadorTopo();
 }
 
