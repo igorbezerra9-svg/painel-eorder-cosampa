@@ -21,3 +21,13 @@ controle_prazo.log
 prazos_os_idx.BACKUP-*.json
 # copias de seguranca feitas a mao na VPS durante testes
 *.bak-*
+whatsapp/node_modules/
+whatsapp/auth/
+whatsapp/qr.png
+alertas_estado.json
+alertas_estado.json.tmp
+whatsapp/destinos_permitidos.json
+whatsapp/destino.json
+whatsapp/segredo_conexao.txt
+whatsapp/ultimo_comando.json
+whatsapp/qr*.png

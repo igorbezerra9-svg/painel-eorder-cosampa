@@ -1,0 +1,26 @@
+[Unit]
+Description=Servico de WhatsApp dos avisos de prazo (Cosampa Sul)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/painel-eorder/avisos
+Environment=PASTA_DADOS=/opt/painel-eorder/avisos/dados
+ExecStart=/usr/local/bin/node --max-old-space-size=160 whatsapp_sender.mjs
+Restart=always
+RestartSec=15
+Nice=10
+
+# A VPS já roda os Chrome do monitor e do robô com pouca memória sobrando. Estes limites fazem
+# o serviço de WhatsApp ser o PRIMEIRO a ser derrubado numa emergência (e voltar sozinho),
+# nunca o robô do painel nem o monitor.
+MemoryHigh=220M
+MemoryMax=300M
+OOMScoreAdjust=500
+
+StandardOutput=append:/opt/painel-eorder/avisos/servico.log
+StandardError=append:/opt/painel-eorder/avisos/servico.log
+
+[Install]
+WantedBy=multi-user.target
