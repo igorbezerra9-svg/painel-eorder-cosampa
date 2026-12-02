@@ -21,7 +21,7 @@ const TIPO_REGULADA = {
   'OUTNCU':true,'OUTAMC':true,'OUTSEM':true,'OUTIRM':true,'NOVLBT':true,'NOVLNA':true,
   'OUTAQM':true,'OUTSDJ':true,'OUTSRL':true,'OUTTME':true,'OUTNCR':true,
   'OUTDCM':true,'OUTACT':true,'OUTIMB':true,'OUTRAR':true,'OUTRNR':true,
-  'OUTRNU':true,'OUTRIM':true,'OUTRAU':true,'OUTCP0':true,'OUTRNL':true,
+  'OUTRNU':true,'OUTRUR':true,'OUTRIM':true,'OUTRAU':true,'OUTCP0':true,'OUTRNL':true,
   'OUTVMT':true,'NOVPRO':true,'OUTOTC':true,'OUTIMR':true,'OUTSTB':true,
   'OUTIRC':true,'OUTMLD':true,'OUTMMI':true
 };

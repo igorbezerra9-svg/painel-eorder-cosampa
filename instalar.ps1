@@ -32,9 +32,9 @@ if ($chromeOk) {
 
 # ── 3. Bibliotecas Python ──────────────────────────────────────
 Write-Host ""
-Write-Host "=== Instalando bibliotecas Python (selenium, openpyxl) ===" -ForegroundColor Cyan
+Write-Host "=== Instalando bibliotecas Python (selenium, openpyxl, pandas) ===" -ForegroundColor Cyan
 & $py -m pip install --upgrade pip --quiet
-& $py -m pip install selenium openpyxl --quiet
+& $py -m pip install selenium openpyxl pandas --quiet
 Write-Host "✔ Bibliotecas instaladas"
 
 # ── 4. Credenciais ──────────────────────────────────────────────

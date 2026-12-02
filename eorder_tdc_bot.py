@@ -30,6 +30,63 @@ XP_FECHAR   = "/html/body/div[1]/div[2]/table/tbody/tr[3]/td/div/div/table/tbody
 COL_OS       = 6   # F — número de serviço (entrada)
 COL_RESULT   = 2   # B — telefone extraído  (saída)
 
+# ── Preparação do CSV eOrder → Excel ─────────────────────────────────
+# Índices das colunas no CSV bruto (0-based):
+#   8=Processo  10=Tipo TdC  25=Tipo Remessa WIN
+#  36=Nome  30=Endereço  31=Numero de Serviço  5=Estado  14=Município  47=Data Prev Finalização
+_CABECALHO_XLSX = [
+    "Nome e Sobrenome Cliente", "telefone1", "telefone2",
+    "Endereço Completo", "Tipo TdC", "Numero de Serviço",
+    "Estado", "Município", "Data Prevista Finalização Trabalhos",
+]
+
+def processar_csv(caminho_csv):
+    """
+    Lê o CSV bruto do eOrder, aplica os filtros de Novas Conexões e gera
+    um xlsx pronto para o bot (coluna F = Numero de Serviço, B em branco).
+    Retorna (caminho_xlsx, n_os).
+    """
+    # O pandas e importado aqui dentro, e nao no topo: so a leitura de CSV precisa
+    # dele, e no topo uma maquina sem a biblioteca nao conseguia nem abrir o bot.
+    import pandas as pd
+
+    # CSV do eOrder: UTF-8 com BOM, separador ponto-e-vírgula
+    df = pd.read_csv(caminho_csv, sep=";", encoding="utf-8-sig")
+
+    mascara = (
+        df.iloc[:, 8].str.contains("Novas Cone", na=False) &
+        df.iloc[:, 10].str.contains("Liga", na=False) &
+        df.iloc[:, 10].str.contains("Nova", na=False) &
+        df.iloc[:, 25].str.strip().str.startswith("NOV", na=False)
+    )
+    filtrado = df[mascara].copy()
+
+    if filtrado.empty:
+        raise ValueError("Nenhuma OS encontrada com os filtros:\n"
+                         "Processo = Novas Conexões\n"
+                         "Tipo TdC = Ligação Nova\n"
+                         "Tipo Remessa WIN começa com NOV")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(_CABECALHO_XLSX)
+    for _, row in filtrado.iterrows():
+        ws.append([
+            row.iloc[36],  # Nome e Sobrenome Cliente
+            None,          # telefone1 — bot preenche
+            None,          # telefone2
+            row.iloc[30],  # Endereço Completo
+            row.iloc[10],  # Tipo TdC
+            str(row.iloc[31]),  # Numero de Serviço
+            None,          # Estado
+            row.iloc[14],  # Município
+            row.iloc[47],  # Data Prevista Finalização
+        ])
+
+    caminho_xlsx = os.path.splitext(caminho_csv)[0] + "_tratado.xlsx"
+    wb.save(caminho_xlsx)
+    return caminho_xlsx, len(filtrado)
+
 
 # ── Extração de telefone ─────────────────────────────────────────────
 DDD_PADRAO = "88"  # região Ceará — usado quando o número vem sem DDD
@@ -371,7 +428,7 @@ class App(tk.Tk):
             tk.Label(frm, text=t, bg=BG, fg=FG,
                      font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", pady=(8, 2))
 
-        lbl("📂 Arquivo Excel (.xlsx)  —  Números de Serviço na coluna F")
+        lbl("📂 Arquivo  —  CSV do eOrder (filtra automaticamente) ou Excel já tratado")
         row_e = tk.Frame(frm, bg=BG)
         row_e.pack(fill="x")
         tk.Entry(row_e, textvariable=self.excel_path, bg=ENTRY_BG, fg=FG,
@@ -494,9 +551,27 @@ class App(tk.Tk):
 
     def _escolher(self):
         p = filedialog.askopenfilename(
-            title="Selecione o Excel",
-            filetypes=[("Excel", "*.xlsx *.xlsm"), ("Todos", "*.*")])
-        if p:
+            title="Selecione o CSV do eOrder ou Excel já tratado",
+            filetypes=[
+                ("CSV eOrder / Excel", "*.csv *.xlsx *.xlsm"),
+                ("CSV", "*.csv"),
+                ("Excel", "*.xlsx *.xlsm"),
+                ("Todos", "*.*"),
+            ])
+        if not p:
+            return
+
+        if p.lower().endswith(".csv"):
+            self.log("⏳ Lendo CSV e aplicando filtros...")
+            try:
+                xlsx, n = processar_csv(p)
+                self.excel_path.set(xlsx)
+                self.log(f"✅ {n} OS encontradas → {os.path.basename(xlsx)}")
+                self.log("📋 Arquivo aberto no Excel. Revise, salve e clique Iniciar.")
+                os.startfile(xlsx)
+            except Exception as e:
+                messagebox.showerror("Erro no CSV", str(e))
+        else:
             self.excel_path.set(p)
 
     def _iniciar(self):
