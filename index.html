@@ -1485,20 +1485,39 @@
 </div>
 
 <!-- MODAL: pausar/retomar os avisos de prazo (pede a senha) -->
-<!-- ══ EQUIPES: cadastro de supervisor. Era uma faixa no topo; virou aba porque o painel
-     fica numa TV e a faixa tomava a primeira linha da tela o tempo todo. ══ -->
+<!-- ══ EQUIPES: quem esta sem supervisor em cima, TODAS as equipes embaixo. Era uma faixa no
+     topo; virou aba porque o painel fica numa TV e a faixa tomava a primeira linha. ══ -->
 <div id="equipes-section" class="tab-section" style="display:none;width:100%;box-sizing:border-box;">
-  <div style="background:var(--white);border-radius:14px;padding:20px 22px;box-shadow:0 1px 3px rgba(0,0,0,.08);max-width:920px;">
-    <div style="font-size:16px;font-weight:700;color:#0d1b2a;">👷 Equipes sem supervisor</div>
+  <div style="background:var(--white);border-radius:14px;padding:20px 22px;box-shadow:0 1px 3px rgba(0,0,0,.08);max-width:980px;">
+
+    <div style="font-size:16px;font-weight:700;color:#0d1b2a;">👷 Equipes e supervisores</div>
     <div style="font-size:12px;color:#7a8aaa;margin:6px 0 2px;line-height:1.5;">
-      Enquanto a equipe não tem supervisor ela fica de fora dos filtros, do ranking por supervisor e da meta por moto.
-      O cadastro vai pro Supabase e vale pro painel, pra capa de rota e pro aviso do WhatsApp — não precisa de versão nova do sistema.
+      Equipe sem supervisor fica de fora dos filtros, do ranking por supervisor e da meta por moto.
+      O que for mexido aqui vai pro Supabase e vale na hora pro painel, pra capa de rota e pro aviso do WhatsApp — não precisa de versão nova do sistema.
     </div>
+
+    <!-- 1. o que ainda não tem nome -->
     <div id="eqsup-pendentes"></div>
     <div id="eqsup-erro" style="font-size:12px;color:#c0392b;min-height:16px;margin-top:10px;"></div>
     <div style="margin-top:4px;">
-      <button id="eqsup-salvar" onclick="eqsupSalvar()" style="background:var(--navy);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13px;font-weight:700;cursor:pointer;">Salvar</button>
+      <button id="eqsup-salvar" onclick="eqsupSalvar()" style="display:none;background:var(--navy);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13px;font-weight:700;cursor:pointer;">Salvar</button>
     </div>
+
+    <!-- 2. todas as equipes, pra trocar quando muda de supervisor -->
+    <div style="border-top:1px solid var(--gray-200);margin:24px 0 0;padding-top:18px;">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="font-size:14px;font-weight:700;color:#0d1b2a;">Todas as equipes</div>
+        <input type="text" id="eqsup-busca" oninput="eqsupBuscar(this.value)" placeholder="buscar equipe ou supervisor"
+          style="font-size:12.5px;padding:7px 11px;border:1px solid var(--gray-200);border-radius:20px;min-width:230px;">
+      </div>
+      <div id="eqsup-todas"></div>
+      <div id="eqsup-erro-todas" style="font-size:12px;color:#c0392b;min-height:16px;margin-top:10px;"></div>
+      <div>
+        <button id="eqsup-salvar-todas" onclick="eqsupSalvarTodas()" disabled
+          style="background:var(--navy);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13px;font-weight:700;opacity:.5;cursor:default;">Nenhuma troca pra salvar</button>
+      </div>
+    </div>
+
     <div id="eqsup-cadastradas"></div>
   </div>
 </div>
@@ -1608,19 +1627,27 @@ const SUPERVISOR_MAP = {
 // sumia CALADA de tres lugares: dos filtros de Supervisor (equipe sem supervisor nunca esta
 // na lista de marcados), do ranking por supervisor (que tem um `if (!sup) return`) e da
 // meta por moto (sem supervisor nao tem regiao, entao caia em "extra").
-// O aviso fica na ABA Equipes, com um contador no nome, e nao numa faixa no topo: o painel
-// vive numa TV e a faixa roubava a primeira linha da tela o tempo todo.
+// A aba Equipes mostra DUAS coisas: em cima, quem ainda nao tem nome (com contador no nome
+// da aba); embaixo, TODAS as equipes com o supervisor de cada uma, pra trocar quando a
+// equipe muda de supervisor -- isso acontece, e antes so dava pra arrumar soltando versao
+// nova do painel.
 // O contador conta so MM e LB, que sao os tipos que entram em filtro, ranking e meta. Tipo
-// de fora da estrutura (RD, TR) aparece na aba, em separado, e pode ser marcado
-// "nao se aplica" -- isso fica salvo, entao some de vez e nao volta a cobrar.
+// de fora da estrutura (RD, TR) aparece em separado e pode ser marcado "nao se aplica" --
+// isso fica salvo, entao some de vez e nao volta a cobrar.
 // O cadastro e aplicado por cima do SUPERVISOR_MAP, de modo que tudo que ja lia o mapa passa
 // a enxergar a equipe. A capa de rota e o eorder_alertas.py leem a MESMA regiao -- se mudar
 // o formato aqui, mude nos tres, senao os numeros divergem entre painel, capa e WhatsApp.
+// SUPERVISOR_PADRAO e a foto do mapa ANTES do cadastro entrar: e o que diz se uma equipe
+// esta trocada ou no padrao do codigo, e e o que a troca volta a ser quando desfaz.
+const SUPERVISOR_PADRAO = Object.assign({}, SUPERVISOR_MAP);
 const EQSUP = {
   extra: {},                 // { 'CPS-MM-12B': 'Cirllek Nepomuceno' } -- o que veio do cadastro
   bases: {},                 // { 'Supervisor novo': 'Campos Sales' } -- base de supervisor fora do COMERCIAL_SUP_BASE
   ignoradas: new Set(),      // codigos marcados "nao se aplica"
   desconhecidas: new Set(),  // codigos que apareceram nos dados e ninguem conhece
+  vistas: new Set(),         // todo codigo que passou pelos dados de hoje
+  mud: {},                   // trocas feitas na tela e ainda nao salvas: { codigo: 'Supervisor' }
+  busca: '',
   carregado: false,
   timer: null,
 };
@@ -1632,6 +1659,7 @@ function eqsupEsc(s) {
 function getSupervisor(cod) {
   cod = String(cod || '');
   if (!cod) return '';
+  EQSUP.vistas.add(cod);
   const sup = SUPERVISOR_MAP[cod] || '';
   if (!sup && !EQSUP.desconhecidas.has(cod)) {
     EQSUP.desconhecidas.add(cod);
@@ -1660,8 +1688,23 @@ function eqsupPendentesOutros() {
   return eqsupPendentes().filter(c => !['MM', 'LB'].includes(eqsupTipo(c)));
 }
 
+// Inclui o padrao: se a ultima equipe de um supervisor for passada pra outro, o nome dele
+// ainda tem que estar na lista -- senao nao da pra desfazer a troca.
 function eqsupSupervisoresConhecidos() {
-  return Array.from(new Set(Object.values(SUPERVISOR_MAP))).filter(Boolean).sort();
+  const s = new Set(Object.values(SUPERVISOR_MAP));
+  Object.values(SUPERVISOR_PADRAO).forEach(v => s.add(v));
+  Object.values(EQSUP.extra).forEach(v => s.add(v));
+  return Array.from(s).filter(Boolean).sort();
+}
+
+// Tudo que tem dono: o mapa do codigo, o que o cadastro acrescentou e o que apareceu nos
+// dados de hoje. Quem esta sem dono fica no bloco de cima, nao aqui.
+function eqsupTodasEquipes() {
+  const s = new Set(Object.keys(SUPERVISOR_PADRAO));
+  Object.keys(EQSUP.extra).forEach(c => s.add(c));
+  EQSUP.vistas.forEach(c => s.add(c));
+  EQSUP.ignoradas.forEach(c => s.delete(c));
+  return Array.from(s).filter(c => getSupervisor(c)).sort();
 }
 
 // Joga o cadastro por cima do mapa do codigo. E de proposito que escreve no proprio
@@ -1730,24 +1773,29 @@ function eqsupAtualizarAba() {
       document.getElementById('equipes-section').style.display !== 'none') eqsupRenderAba();
 }
 
-function eqsupLinha(cod) {
-  const sups = eqsupSupervisoresConhecidos();
-  const opc = sups.map(s => '<option value="' + eqsupEsc(s) + '">' + eqsupEsc(s) + '</option>').join('');
+// ── pecas de linha, usadas pelos dois blocos da aba ──
+function eqsupSelect(cod, atual) {
+  const novo = atual === '__novo__';
+  const opc = eqsupSupervisoresConhecidos().map(s =>
+    '<option value="' + eqsupEsc(s) + '"' + (s === atual ? ' selected' : '') + '>' + eqsupEsc(s) + '</option>').join('');
   const bases = COMERCIAL_BASES.map(b => '<option value="' + eqsupEsc(b.chave) + '">' + eqsupEsc(b.longo) + '</option>').join('');
-  const tipo = eqsupTipo(cod) || '—';
+  return '<select id="eqsup-sel-' + eqsupEsc(cod) + '" data-cod="' + eqsupEsc(cod) + '" onchange="eqsupMudou(this, this.dataset.cod)" ' +
+      'style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;min-width:190px;">' +
+      (atual ? '' : '<option value="" selected>— escolher —</option>') + opc +
+      '<option value="__novo__"' + (novo ? ' selected' : '') + '>— supervisor novo —</option>' +
+    '</select>' +
+    '<div id="eqsup-novo-' + eqsupEsc(cod) + '" style="display:' + (novo ? 'block' : 'none') + ';margin-top:6px;">' +
+      '<input id="eqsup-nome-' + eqsupEsc(cod) + '" type="text" placeholder="Nome do supervisor" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;width:190px;">' +
+      '<select id="eqsup-base-' + eqsupEsc(cod) + '" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;margin-left:6px;">' + bases + '</select>' +
+      '<div style="font-size:11px;color:#98a4b8;margin-top:4px;">A regiao so e pedida pra supervisor novo: pros que ja existem ela vem do cadastro da meta por moto.</div>' +
+    '</div>';
+}
+
+function eqsupLinha(cod) {
   return '<tr>' +
     '<td style="padding:7px 8px;font-family:monospace;font-weight:700;white-space:nowrap;vertical-align:top;">' + eqsupEsc(cod) + '</td>' +
-    '<td style="padding:7px 8px;vertical-align:top;color:#7a8aaa;">' + eqsupEsc(tipo) + '</td>' +
-    '<td style="padding:7px 8px;">' +
-      '<select id="eqsup-sel-' + eqsupEsc(cod) + '" data-cod="' + eqsupEsc(cod) + '" onchange="eqsupTrocouSup(this, this.dataset.cod)" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;min-width:190px;">' +
-        '<option value="">— escolher —</option>' + opc + '<option value="__novo__">— supervisor novo —</option>' +
-      '</select>' +
-      '<div id="eqsup-novo-' + eqsupEsc(cod) + '" style="display:none;margin-top:6px;">' +
-        '<input id="eqsup-nome-' + eqsupEsc(cod) + '" type="text" placeholder="Nome do supervisor" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;width:190px;">' +
-        '<select id="eqsup-base-' + eqsupEsc(cod) + '" style="font-size:12.5px;padding:6px 8px;border:1px solid var(--gray-200);border-radius:8px;margin-left:6px;">' + bases + '</select>' +
-        '<div style="font-size:11px;color:#98a4b8;margin-top:4px;">A regiao so e pedida pra supervisor novo: pros que ja existem ela vem do cadastro da meta por moto.</div>' +
-      '</div>' +
-    '</td>' +
+    '<td style="padding:7px 8px;vertical-align:top;color:#7a8aaa;">' + eqsupEsc(eqsupTipo(cod) || '—') + '</td>' +
+    '<td style="padding:7px 8px;">' + eqsupSelect(cod, '') + '</td>' +
     '<td style="padding:7px 8px;vertical-align:top;">' +
       '<button onclick="eqsupIgnorar(this.dataset.cod)" data-cod="' + eqsupEsc(cod) + '" title="Some da lista pra sempre, aqui, na capa de rota e no aviso do WhatsApp" ' +
       'style="background:transparent;border:1px solid var(--gray-200);color:#7a8aaa;border-radius:7px;padding:4px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">nao se aplica</button>' +
@@ -1763,6 +1811,84 @@ function eqsupTabela(codigos, titulo, aviso) {
     '</tr></thead><tbody>' + codigos.map(eqsupLinha).join('') + '</tbody></table>';
 }
 
+// ── bloco de baixo: TODAS as equipes, agrupadas por supervisor ──
+function eqsupBuscar(v) {
+  EQSUP.busca = String(v || '').trim().toUpperCase();
+  eqsupRenderTodas();
+}
+
+function eqsupLinhaTodas(cod) {
+  const atual = EQSUP.mud[cod] !== undefined ? EQSUP.mud[cod] : getSupervisor(cod);
+  const mudou = EQSUP.mud[cod] !== undefined;
+  const padrao = SUPERVISOR_PADRAO[cod] || '';
+  const posto = EQSUP.extra[cod] || '';
+  let marca = '';
+  if (posto && padrao && posto !== padrao) marca = '<span style="font-size:10.5px;color:#8a6d1a;background:#fdf3d8;border-radius:20px;padding:2px 8px;" title="No codigo essa equipe e de ' + eqsupEsc(padrao) + '">trocada</span>';
+  else if (posto && !padrao) marca = '<span style="font-size:10.5px;color:#7a8aaa;border:1px solid var(--gray-200);border-radius:20px;padding:2px 8px;">cadastrada aqui</span>';
+  return '<tr data-cod="' + eqsupEsc(cod) + '"' + (mudou ? ' style="background:#fff8e6;"' : '') + '>' +
+    '<td style="padding:6px 8px;font-family:monospace;font-weight:700;white-space:nowrap;vertical-align:top;">' + eqsupEsc(cod) + '</td>' +
+    '<td style="padding:6px 8px;vertical-align:top;color:#7a8aaa;">' + eqsupEsc(eqsupTipo(cod) || '—') + '</td>' +
+    '<td style="padding:6px 8px;">' + eqsupSelect(cod, atual) + '</td>' +
+    '<td style="padding:6px 8px;vertical-align:top;">' + marca + '</td></tr>';
+}
+
+function eqsupRenderTodas() {
+  const alvo = document.getElementById('eqsup-todas');
+  if (!alvo) return;
+  const todas = eqsupTodasEquipes();
+  const q = EQSUP.busca;
+  const vis = q ? todas.filter(c => c.toUpperCase().includes(q) ||
+    getSupervisor(c).toUpperCase().includes(q)) : todas;
+
+  const porSup = {};
+  vis.forEach(c => { const s = getSupervisor(c) || '—'; (porSup[s] = porSup[s] || []).push(c); });
+  const sups = Object.keys(porSup).sort();
+
+  let h = '<div style="font-size:11.5px;color:#98a4b8;margin:2px 0 8px;">' +
+    todas.length + ' equipes' + (q ? ' · ' + vis.length + ' na busca' : '') +
+    ' · trocar aqui vale na hora pro painel, pra capa de rota e pro aviso do WhatsApp.</div>';
+  if (!vis.length) {
+    alvo.innerHTML = h + '<div style="color:#98a4b8;padding:8px 0;">Nada com "' + eqsupEsc(q) + '".</div>';
+    return;
+  }
+  h += '<table style="border-collapse:collapse;width:100%;"><thead><tr>' +
+    ['Equipe', 'Tipo', 'Supervisor', ''].map(t => '<th style="text-align:left;padding:6px 8px;font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;">' + t + '</th>').join('') +
+    '</tr></thead><tbody>';
+  sups.forEach(s => {
+    h += '<tr><td colspan="4" style="padding:12px 8px 4px;font-size:11px;font-weight:700;color:#0d1b2a;border-bottom:1px solid var(--gray-200);">' +
+      eqsupEsc(s) + ' <span style="color:#98a4b8;font-weight:500;">· ' + porSup[s].length + '</span></td></tr>';
+    h += porSup[s].map(eqsupLinhaTodas).join('');
+  });
+  alvo.innerHTML = h + '</tbody></table>';
+  eqsupAtualizarBotaoTodas();
+}
+
+// Troca = equipe que JA tinha supervisor e foi mexida. Quem ainda nao tem e do botao de cima.
+function eqsupTrocas() {
+  return Object.keys(EQSUP.mud).filter(c => getSupervisor(c));
+}
+
+function eqsupAtualizarBotaoTodas() {
+  const btn = document.getElementById('eqsup-salvar-todas');
+  if (!btn) return;
+  const n = eqsupTrocas().length;
+  btn.textContent = n ? 'Salvar ' + n + (n > 1 ? ' trocas' : ' troca') : 'Nenhuma troca pra salvar';
+  btn.disabled = !n;
+  btn.style.opacity = n ? '1' : '.5';
+  btn.style.cursor = n ? 'pointer' : 'default';
+}
+
+// Vale pros dois blocos: a de cima nao tem supervisor ainda, a de baixo ja tem.
+function eqsupMudou(sel, cod) {
+  const bloco = document.getElementById('eqsup-novo-' + cod);
+  if (bloco) bloco.style.display = sel.value === '__novo__' ? 'block' : 'none';
+  const atual = getSupervisor(cod);
+  if (sel.value === atual) delete EQSUP.mud[cod]; else EQSUP.mud[cod] = sel.value;
+  const tr = sel.closest('tr');
+  if (tr && atual) tr.style.background = EQSUP.mud[cod] !== undefined ? '#fff8e6' : '';
+  eqsupAtualizarBotaoTodas();
+}
+
 function eqsupRenderAba() {
   const estrutura = eqsupPendentesEstrutura();
   const outros = eqsupPendentesOutros();
@@ -1773,19 +1899,15 @@ function eqsupRenderAba() {
         'Estas entram em filtro, ranking e meta por moto. Sao elas que o contador da aba conta.') +
       eqsupTabela(outros, 'Outros tipos · ' + outros.length,
         'Tipos de fora da estrutura de moto e carro. Nao contam no numero da aba; se nao forem do comercial, marque "nao se aplica".')
-    : '<div style="color:#1a7a40;font-weight:600;padding:8px 0;">Nenhuma equipe pendente. 👍</div>';
+    : '<div style="color:#1a7a40;font-weight:600;padding:8px 0;">Nenhuma equipe sem supervisor. 👍</div>';
+  const btn = document.getElementById('eqsup-salvar');
+  if (btn) btn.style.display = (estrutura.length || outros.length) ? 'inline-block' : 'none';
+  document.getElementById('eqsup-erro').textContent = '';
 
-  const jaTem = Object.keys(EQSUP.extra).sort();
+  eqsupRenderTodas();
+
   const ign = Array.from(EQSUP.ignoradas).sort();
   let h = '';
-  if (jaTem.length) {
-    h += '<div style="font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin:22px 0 6px;">Cadastradas aqui (' + jaTem.length + ')</div>' +
-      jaTem.map(c => '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f2f6;">' +
-        '<span style="font-family:monospace;font-weight:700;min-width:120px;">' + eqsupEsc(c) + '</span>' +
-        '<span style="flex:1;">' + eqsupEsc(EQSUP.extra[c]) + (EQSUP.bases[EQSUP.extra[c]] ? ' <span style="color:#98a4b8;">(' + eqsupEsc(EQSUP.bases[EQSUP.extra[c]]) + ')</span>' : '') + '</span>' +
-        '<button onclick="eqsupRemover(this.dataset.cod)" data-cod="' + eqsupEsc(c) + '" style="background:transparent;border:1px solid var(--gray-200);color:#c0392b;border-radius:7px;padding:3px 10px;font-size:11px;cursor:pointer;">Remover</button>' +
-      '</div>').join('');
-  }
   if (ign.length) {
     h += '<div style="font-size:11px;color:#7a8aaa;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin:22px 0 6px;">Marcadas "nao se aplica" (' + ign.length + ')</div>' +
       ign.map(c => '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f2f6;color:#98a4b8;">' +
@@ -1795,17 +1917,9 @@ function eqsupRenderAba() {
       '</div>').join('');
   }
   document.getElementById('eqsup-cadastradas').innerHTML = h;
-  document.getElementById('eqsup-erro').textContent = '';
-  const btn = document.getElementById('eqsup-salvar');
-  if (btn) btn.style.display = (estrutura.length || outros.length) ? 'inline-block' : 'none';
 }
 
-function eqsupTrocouSup(sel, cod) {
-  const bloco = document.getElementById('eqsup-novo-' + cod);
-  if (bloco) bloco.style.display = sel.value === '__novo__' ? 'block' : 'none';
-}
-
-// Lista inteira = o que ja estava cadastrado (supervisor e "nao se aplica") + o que entrou agora.
+// Lista inteira = o que ja estava cadastrado (supervisor e "nao se aplica").
 function eqsupListaAtual() {
   const out = Object.keys(EQSUP.extra).map(c => {
     const reg = { codigo: c, supervisor: EQSUP.extra[c] };
@@ -1813,6 +1927,29 @@ function eqsupListaAtual() {
     return reg;
   });
   EQSUP.ignoradas.forEach(c => out.push({ codigo: c, ignorar: true }));
+  return out;
+}
+
+// Pega o que foi escolhido na tela pra um codigo. Devolve null se faltar coisa (e escreve o
+// motivo no campo de erro), '' se nao foi escolhido nada.
+function eqsupEscolha(cod, valor, erro) {
+  if (valor !== '__novo__') return valor;
+  const nome = (document.getElementById('eqsup-nome-' + cod).value || '').trim();
+  const base = document.getElementById('eqsup-base-' + cod).value || '';
+  if (!nome) { erro.textContent = 'Falta o nome do supervisor novo de ' + cod; return null; }
+  if (!base) { erro.textContent = 'Falta a regiao do supervisor novo de ' + cod; return null; }
+  return { supervisor: nome, base: base };
+}
+
+function eqsupAplicarNaLista(lista, cod, escolha) {
+  const sup = typeof escolha === 'string' ? escolha : escolha.supervisor;
+  const base = typeof escolha === 'string' ? '' : escolha.base;
+  const out = lista.filter(r => r.codigo !== cod);
+  // Voltou pro supervisor do codigo: tira do cadastro em vez de gravar o mesmo valor duas vezes.
+  if (!sup || sup === SUPERVISOR_PADRAO[cod]) return out;
+  const reg = { codigo: cod, supervisor: sup };
+  if (base) reg.base = base;
+  out.push(reg);
   return out;
 }
 
@@ -1827,26 +1964,21 @@ async function eqsupGravar(lista, msgOk) {
   setTimeout(() => location.reload(), 900);   // recarrega pra tudo (filtros, ranking, meta) recontar com a equipe dentro
 }
 
+// Botao do bloco de cima: so as que ainda nao tem supervisor.
 async function eqsupSalvar() {
   const erro = document.getElementById('eqsup-erro');
   erro.textContent = '';
-  const lista = eqsupListaAtual();
+  let lista = eqsupListaAtual();
   let novos = 0;
   const pend = eqsupPendentes();
   for (let i = 0; i < pend.length; i++) {
     const cod = pend[i];
     const sel = document.getElementById('eqsup-sel-' + cod);
     if (!sel || !sel.value) continue;
-    let supervisor = sel.value, base = '';
-    if (supervisor === '__novo__') {
-      supervisor = (document.getElementById('eqsup-nome-' + cod).value || '').trim();
-      base = document.getElementById('eqsup-base-' + cod).value || '';
-      if (!supervisor) { erro.textContent = 'Falta o nome do supervisor novo de ' + cod; return; }
-      if (!base) { erro.textContent = 'Falta a regiao do supervisor novo de ' + cod; return; }
-    }
-    const reg = { codigo: cod, supervisor: supervisor };
-    if (base) reg.base = base;
-    lista.push(reg);
+    const esc = eqsupEscolha(cod, sel.value, erro);
+    if (esc === null) return;
+    lista = eqsupAplicarNaLista(lista, cod, esc);
+    delete EQSUP.mud[cod];
     novos++;
   }
   if (!novos) { erro.textContent = 'Escolhe o supervisor de pelo menos uma equipe.'; return; }
@@ -1856,6 +1988,30 @@ async function eqsupSalvar() {
     await eqsupGravar(lista, '✔ Cadastrado. Recarregando pra recalcular os numeros...');
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Salvar';
+    erro.textContent = 'Erro ao salvar -- tenta de novo';
+  }
+}
+
+// Botao do bloco de baixo: trocas de supervisor de equipe que ja tinha dono.
+async function eqsupSalvarTodas() {
+  const erro = document.getElementById('eqsup-erro-todas');
+  erro.textContent = '';
+  const cods = eqsupTrocas();
+  if (!cods.length) { erro.textContent = 'Nenhuma troca pra salvar.'; return; }
+  let lista = eqsupListaAtual();
+  for (let i = 0; i < cods.length; i++) {
+    const cod = cods[i];
+    const esc = eqsupEscolha(cod, EQSUP.mud[cod], erro);
+    if (esc === null) return;
+    lista = eqsupAplicarNaLista(lista, cod, esc);
+  }
+  const btn = document.getElementById('eqsup-salvar-todas');
+  btn.disabled = true; btn.textContent = 'Salvando...';
+  try {
+    await eqsupGravar(lista, '✔ ' + cods.length + (cods.length > 1 ? ' trocas salvas' : ' troca salva') + '. Recarregando...');
+  } catch (e) {
+    btn.disabled = false;
+    eqsupAtualizarBotaoTodas();
     erro.textContent = 'Erro ao salvar -- tenta de novo';
   }
 }
