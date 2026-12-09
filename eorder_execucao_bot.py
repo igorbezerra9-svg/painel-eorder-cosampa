@@ -113,7 +113,6 @@ RESULTADO_PRODUTIVIDADE = {
     'TMEE03': 'IMPRODUTIVO', 'DIR02': 'PRODUTIVO', 'TCPE03': 'IMPRODUTIVO', 'SMA03': 'IMPRODUTIVO',
     'CMIE02': 'IMPRODUTIVO', 'MGD05': 'PRODUTIVO', 'ITE01': 'PRODUTIVO', 'DBR01': 'PRODUTIVO',
     'AQME02': 'IMPRODUTIVO', 'IMRE02': 'IMPRODUTIVO', '0070': 'PRODUTIVO', 'ACMV02': 'PRODUTIVO',
-    'OUTACM': 'IMPRODUTIVO',
     # Incluidos em 08/10/2026 por decisao do Igor (iguais ao index.html):
     'SEE03': 'IMPRODUTIVO', 'AMCE01': 'PRODUTIVO',
     # Incluidos em 09/12/2026 (iguais ao index.html). Estes 11 vinham do eOrder
