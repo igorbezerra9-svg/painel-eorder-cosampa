@@ -2195,7 +2195,15 @@ const RESULTADO_PRODUTIVIDADE = {
   'CMIE02':'IMPRODUTIVO','MGD05':'PRODUTIVO','ITE01':'PRODUTIVO','DBR01':'PRODUTIVO',
   'AQME02':'IMPRODUTIVO','IMRE02':'IMPRODUTIVO','0070':'PRODUTIVO','ACMV02':'PRODUTIVO',
   // Incluidos em 08/10/2026 por decisao do Igor (apareciam nos dados sem classificacao):
-  'SEE03':'IMPRODUTIVO','AMCE01':'PRODUTIVO'
+  'SEE03':'IMPRODUTIVO','AMCE01':'PRODUTIVO',
+  // Incluidos em 09/12/2026 (iguais ao eorder_execucao_bot.py). Vinham do
+  // eOrder sem de-para: eram descartados em silencio e a OS ficava sem
+  // resultado. A leitura saiu do texto que o PROPRIO eOrder manda na coluna
+  // Resultado; ACBV03 e SEE02 (defeito tecnico) foram decisao do Igor.
+  'VIE01':'PRODUTIVO','VIE03':'IMPRODUTIVO','SML02':'IMPRODUTIVO',
+  'SDJE05':'PRODUTIVO','DIR01':'PRODUTIVO','TBCE01':'PRODUTIVO',
+  'LNAVI2':'PRODUTIVO','LNAVI7':'IMPRODUTIVO','NORV04':'IMPRODUTIVO',
+  'ACBV03':'IMPRODUTIVO','SEE02':'IMPRODUTIVO',
 };
 
 // Alguns códigos não têm classificação fixa -- depende da "Nota Codificada"
@@ -2211,6 +2219,9 @@ const RESULTADO_REGRAS_NOTA = {
   'ACTV05': ['NECESSITA EXTENSAO DE REDE'],
   'VPCE01': ['VIS EXE- UC NORMAL S/LEVANT CARGA', 'VIST. EXEC.- NECESSITA AFERIÇÃO MEDIDOR'],
   'MMLE01': ['SERVIÇO EXECUTADO'],
+  // LNAVI6 e o LBTVI6 da familia de Ligacao Nova: mesmo "retorno
+  // improdutivo sem evidencia", entao quem decide e a nota, igual.
+  'LNAVI6': ['EXTR-NECESSITA EXTENSAO DE REDE'],
 };
 // '0044' é ambíguo: "0044-RELIGAÇÃO NO DISJUNTOR" é Produtivo (a Enel confirma,
 // ex. OS A009708355), mas "0044-IMÓVEL FECHADO..." continua Improdutivo -- não

@@ -116,6 +116,22 @@ RESULTADO_PRODUTIVIDADE = {
     'OUTACM': 'IMPRODUTIVO',
     # Incluidos em 08/10/2026 por decisao do Igor (iguais ao index.html):
     'SEE03': 'IMPRODUTIVO', 'AMCE01': 'PRODUTIVO',
+    # Incluidos em 09/12/2026 (iguais ao index.html). Estes 11 vinham do eOrder
+    # sem de-para nenhum: eram descartados em silencio, e a OS ficava sem
+    # resultado. A leitura de cada um saiu do texto que o PROPRIO eOrder manda
+    # na coluna Resultado, conferido em 43 dias de export. Os dois de defeito
+    # tecnico (ACBV03, SEE02) foram decisao do Igor.
+    'VIE01': 'PRODUTIVO',     # VIE01 - SERVICO EXECUTADO
+    'VIE03': 'IMPRODUTIVO',   # VIE03 - SERVICO NAO EXECUTADO (casa fechada)
+    'SML02': 'IMPRODUTIVO',   # SML02 - SERVICO NAO EXECUTADO
+    'SDJE05': 'PRODUTIVO',    # SERVICO EXECUTADO COM TROCA DE MEDIDOR
+    'DIR01': 'PRODUTIVO',     # SERVICO EXECUTADO - TROCA MED
+    'TBCE01': 'PRODUTIVO',    # TBCE01 - SERVICO EXECUTADO
+    'LNAVI2': 'PRODUTIVO',    # Ligacao Nova, espelho do LBTVI2
+    'LNAVI7': 'IMPRODUTIVO',  # Ligacao Nova, espelho do LBTVI7
+    'NORV04': 'IMPRODUTIVO',  # Retorno improdutivo sem evidencia
+    'ACBV03': 'IMPRODUTIVO',  # VISTORIA COM DEFEITO (defeito tecnico cliente)
+    'SEE02': 'IMPRODUTIVO',   # SERVICO NAO EXECUTADO-DEFEITO (idem)
 }
 RESULTADO_REGRAS_NOTA = {
     'LBTVI6': ['EXTR-NECESSITA EXTENSAO DE REDE'],
@@ -123,6 +139,9 @@ RESULTADO_REGRAS_NOTA = {
     'ACTV05': ['NECESSITA EXTENSAO DE REDE'],
     'VPCE01': ['VIS EXE- UC NORMAL S/LEVANT CARGA', 'VIST. EXEC.- NECESSITA AFERIÇÃO MEDIDOR'],
     'MMLE01': ['SERVIÇO EXECUTADO'],
+    # LNAVI6 e o LBTVI6 da familia de Ligacao Nova: mesmo "retorno
+    # improdutivo sem evidencia", entao quem decide e a nota, igual.
+    'LNAVI6': ['EXTR-NECESSITA EXTENSAO DE REDE'],
 }
 RESULTADO_REGRAS_TEXTO_RUIM = {'0044': ['IMOVEL FECHADO']}
 
