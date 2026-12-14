@@ -1008,7 +1008,8 @@ class EOrderExecucaoBot:
         return timestamp_baixado or True
 
     # ── Publicação automática no painel (Supabase) ───────────────────
-    def _achar_export_mais_recente(self, prefixo, timestamp_esperado=None, espera_max=60, intervalo=2):
+    def _achar_export_mais_recente(self, prefixo, timestamp_esperado=None, espera_max=60,
+                                   intervalo=2, limite_total=1800):
         """
         Espera o arquivo baixado aparecer na pasta de downloads (o navegador
         pode levar alguns segundos pra terminar de gravar em disco) e retorna
@@ -1022,17 +1023,50 @@ class EOrderExecucaoBot:
         `max(..., key=os.path.getmtime)` podia devolver esse arquivo antigo
         por engano caso ele aparecesse no glob antes do novo terminar de ser
         gravado em disco, publicando dados desatualizados no painel.
+
+        ⚠️ `espera_max` é tempo SEM PROGRESSO, não tempo total. Enquanto o
+        `.crdownload` estiver CRESCENDO a espera é renovada. Antes eram 60s
+        corridos: em 14/12/2026 o export do TdC (2,2 MB) passou de 60s com a
+        VPS em swap, o robô desistiu, e o painel ficou parado das 07:08 às
+        10:00 sem ninguém perceber -- o log só dizia "não encontrei o
+        arquivo". O do Controle no Prazo (6 MB) caiu no mesmo dia pela mesma
+        razão. `limite_total` é a trava final, pra nunca ficar preso.
         """
-        decorrido = 0
-        while decorrido < espera_max:
+        inicio = time.time()
+        parado = 0
+        maior_parcial = -1
+        while parado < espera_max and (time.time() - inicio) < limite_total:
             candidatos = glob.glob(os.path.join(self.download_dir, f"{prefixo}_*.xlsx"))
             candidatos = [c for c in candidatos if not c.endswith(".crdownload")]
             if timestamp_esperado:
                 candidatos = [c for c in candidatos if timestamp_esperado in os.path.basename(c)]
             if candidatos:
                 return max(candidatos, key=os.path.getmtime)
+
+            # Ainda baixando? O Chrome grava num .crdownload e só renomeia pra
+            # .xlsx no fim. Se o parcial CRESCEU desde a última olhada, o
+            # download está andando -- zera o contador e continua esperando.
+            parciais = glob.glob(os.path.join(self.download_dir, f"{prefixo}_*.crdownload"))
+            if timestamp_esperado:
+                parciais = [c for c in parciais if timestamp_esperado in os.path.basename(c)]
+            tamanho = 0
+            for parcial in parciais:
+                try:
+                    tamanho += os.path.getsize(parcial)
+                except OSError:
+                    pass
+            if parciais and tamanho > maior_parcial:
+                if maior_parcial < 0:
+                    self._plog(f"⏳ Download em andamento ({tamanho / 1048576:.1f} MB)...")
+                maior_parcial = tamanho
+                parado = 0
+            else:
+                parado += intervalo
             time.sleep(intervalo)
-            decorrido += intervalo
+
+        if maior_parcial >= 0:
+            self._plog(f"⚠️  O download travou em {maior_parcial / 1048576:.1f} MB e nunca "
+                       f"virou .xlsx -- {espera_max}s sem crescer.")
         return None
 
     def _limpar_exports_antigos(self, prefixo, manter=1):
