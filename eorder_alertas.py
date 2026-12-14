@@ -60,11 +60,15 @@ JANELA_MIN = 60                        # "vence em até" N minutos (os dados che
 MAX_CHARS = 3500                       # passou disso, a mensagem é dividida
 MAX_POR_EQUIPE = 15                    # equipe com mais ordens que isso mostra as primeiras e "+N"
 IDADE_MAX_DADOS_MIN = 45               # painel sem atualizar há mais que isso = dado velho
+REAVISO_DADOS_VELHOS_MIN = 60          # painel parado: repete o aviso a cada 1h, em vez de avisar uma vez e calar
 LIMITE_POR_HORA = 10
 LIMITE_POR_DIA = 40
 ESTADO_RETENCAO_DIAS = 3
 MAX_BAIXADAS_LISTA = 20                # "baixadas desde o último aviso": mostra as primeiras e "+N"
-VERSAO = "2026-11-05 dunning+vespera-feriado"            # vai no status do Supabase: dá pra conferir daqui qual versão está rodando na VPS
+VERSAO = "2026-12-14 reaviso-painel-parado"              # vai no status do Supabase: dá pra conferir daqui qual versão está rodando na VPS
+# A conexão do WhatsApp cai de vez em quando (~a cada 50 min) e volta sozinha em ~5 s: antes de dar por
+# desconectado (alarme no painel + envio perdido) o motor espera e confere de novo, até 30 s no total.
+RECONFERIR_ESPERAS_S = (10, 10, 10)
 FIM_EXPEDIENTE_MIN = 18 * 60          # as equipes encerram; ordem que vence DEPOIS disso (ex.: 23:59) precisa de aviso antes
 NOITE_INICIO_MIN = 16 * 60             # daqui até o fim da janela de avisos a mensagem traz "vencem hoje à noite"
 CHAMADA_HORAS = range(16, 21)          # lembrete de hora em hora (rodada do :12) com o que segue aberto: 16:12 ... 20:12
@@ -650,7 +654,16 @@ def enviar_whatsapp(texto, finalidade=None):
         dados["grupo"] = WHATSAPP_GRUPO
     corpo = json.dumps(dados).encode("utf-8")
     req = urllib.request.Request(WHATSAPP_URL, data=corpo, headers={"Content-Type": "application/json"}, method="POST")
-    urllib.request.urlopen(req, timeout=30).read()
+    for espera in (*RECONFERIR_ESPERAS_S, None):
+        try:
+            urllib.request.urlopen(req, timeout=30).read()
+            return
+        except urllib.error.HTTPError as e:
+            # 503 = o serviço está sem conexão e NÃO enviou nada: tentar de novo não duplica a mensagem.
+            # Qualquer outro erro sobe na hora (pode ter saído; a próxima rodada decide).
+            if e.code != 503 or espera is None:
+                raise
+            time.sleep(espera)
 
 
 def _texto_vivo(agora, hora_dados, velhos, idade):
@@ -708,6 +721,40 @@ def status_servico():
         return None
 
 
+def status_servico_confirmado():
+    """status_servico() que só devolve "desconectado"/"não responde" depois de reconferir."""
+    svc = status_servico()
+    esperou = 0
+    for espera in RECONFERIR_ESPERAS_S:
+        if svc is not None and svc.get("conectado"):
+            break
+        time.sleep(espera)
+        esperou += espera
+        svc = status_servico()
+    if esperou and svc is not None and svc.get("conectado"):
+        print(f"  (WhatsApp tinha caído -- voltou depois de {esperou} s)")
+    return svc
+
+
+def _reavisar_dados_velhos(estado, agora):
+    """Primeiro aviso de painel parado -- ou repetição, se já faz tempo demais.
+
+    Antes avisava UMA vez e calava. Em 14/12/2026 o painel parou às 07:08, o
+    aviso saiu às 08:11 e depois foram DUAS HORAS de silêncio: quem percebeu
+    que estava parado foi o Igor olhando a TV, não a mensagem. Enquanto o
+    painel não normalizar, repete a cada REAVISO_DADOS_VELHOS_MIN -- e como o
+    texto traz "há {duração}", cada repetição mostra o problema crescendo.
+    """
+    anterior = estado.get("dados_velhos")
+    if not anterior:
+        return True
+    try:
+        ultimo_aviso = datetime.fromisoformat(anterior)
+    except (TypeError, ValueError):
+        return True
+    return (agora - ultimo_aviso).total_seconds() / 60 >= REAVISO_DADOS_VELHOS_MIN
+
+
 def executar(agora, enviar=False, ignorar_horario=False, usar_estado=True, tdc=None, verificar_idade=True,
              cadencia_min=10, publicar=True, execucao=None, metas=None):
     """Uma rodada. Devolve os textos que (seriam) enviados, na ordem."""
@@ -739,7 +786,7 @@ def executar(agora, enviar=False, ignorar_horario=False, usar_estado=True, tdc=N
 
     whatsapp = {}
     if enviar:
-        svc = status_servico()
+        svc = status_servico_confirmado()
         if svc is None:
             print(f"[{agora:%d/%m %H:%M}] serviço de WhatsApp não responde -- nada enviado")
             publicar_status("servico_off", whatsapp_conectado=False)
@@ -784,7 +831,7 @@ def executar(agora, enviar=False, ignorar_horario=False, usar_estado=True, tdc=N
                 if velhos:
                     e["dados_velhos"] = agora.isoformat()
             saidas.append((_texto_vivo(agora, hora_dados, velhos, idade), _apos_vivo))
-        elif velhos and not estado["dados_velhos"]:
+        elif velhos and _reavisar_dados_velhos(estado, agora):
             saidas.append((f"⚠️ Dados do painel desatualizados desde {hora_dados} (há {_dur(idade)}).\nAvisos pausados até normalizar.",
                            lambda e: e.update(dados_velhos=agora.isoformat())))
 
