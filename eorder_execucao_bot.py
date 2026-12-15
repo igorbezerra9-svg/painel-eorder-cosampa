@@ -19,7 +19,8 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import Select
-from selenium.common.exceptions import TimeoutException, StaleElementReferenceException
+from selenium.common.exceptions import (NoSuchElementException, TimeoutException,
+                                        StaleElementReferenceException)
 
 import openpyxl
 
@@ -605,7 +606,7 @@ CENTRO_OP_VALOR  = "Cosampa - Sul"
 CENTROS_EXECUCAO = {
     "sul":        {"eorder": "Cosampa - Sul",        "arquivo": "EXECUCAO"},
     "leste":      {"eorder": "Cosampa - Leste",      "arquivo": "EXECUCAO-LESTE"},
-    "centro-sul": {"eorder": "Cosampa - Centro-Sul", "arquivo": "EXECUCAO-CENTRO-SUL"},
+    "centro-sul": {"eorder": "Cosampa - Centro Sul", "arquivo": "EXECUCAO-CENTRO-SUL"},
 }
 CENTRO_PADRAO = "sul"
 XP_TRES_PONTOS   = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[1]/tbody[1]/tr[2]/td[1]/table/tbody/tr[4]/td[2]/table/tbody/tr/td/div/div[1]/div/div[1]'
@@ -865,7 +866,20 @@ class EOrderExecucaoBot:
         alvo = self._centro_eorder()
         self._plog(f"📍 Marcando Centro Operativo: {alvo}...")
         el = self._find(XP_CENTRO_OP, EC.presence_of_element_located, timeout=20)
-        Select(el).select_by_visible_text(alvo)
+        seletor = Select(el)
+        try:
+            seletor.select_by_visible_text(alvo)
+        except NoSuchElementException:
+            # Cada conta do eOrder so lista os centros que ELA pode ver: em
+            # 15/12/2026 o acesso1 (Execucao) oferecia Sul, Enel - Perdas e
+            # Telemont - Sul, sem o Leste; quem tem o Leste e o acesso2.
+            # Sem este aviso o erro era so "could not locate element with
+            # visible text", que nao distingue falta de permissao de uma
+            # letra fora do lugar no nome -- e nos dois casos a resposta e
+            # exatamente esta lista.
+            tem = [o.text for o in seletor.options if o.text.strip()]
+            self._plog(f"❌ Esta conta do eOrder não oferece '{alvo}'. Ela vê: {tem}")
+            raise
 
     def _desmarcar_emergencia(self):
         self._plog("⚙️  Abrindo opções de filtro...")

@@ -24,6 +24,13 @@ WATCHDOG_TIMEOUT_S = 25 * 60
 # meio -- e o log diria "passou de 25min" sem dizer que a culpa era disso.
 MINUTOS_POR_CENTRO_EXTRA = 8
 
+# Quem baixa os centros extras, e NAO e o acesso1. Cada conta do eOrder lista
+# no Centro Operativo so os centros que ELA pode ver: em 15/12/2026 o acesso1
+# (o da Execucao) oferecia Sul, Enel - Perdas e Telemont - Sul, sem o Leste --
+# quem enxerga Leste e Centro Sul e o acesso2. Nao ha disputa: os extras so
+# comecam depois das duas threads terminarem, entao o acesso2 ja esta livre.
+ACESSO_CENTROS_EXTRAS = "acesso2"
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CRED_FILE = os.path.join(BASE_DIR, "credenciais_eorder.json")
 LOG_FILE = os.path.join(BASE_DIR, "automatico.log")
@@ -214,8 +221,13 @@ def main():
 
         # Depois do Sul ter baixado E publicado. Cada centro em sessao
         # propria, um de cada vez.
-        for centro in extras:
-            baixar_centro_extra(centro, cred["acesso1"], download_dir, data_str)
+        apelido = cred.get("acesso_centros_extras") or ACESSO_CENTROS_EXTRAS
+        acesso = cred.get(apelido)
+        if extras and not acesso:
+            log(f"⚠️  Centros extras pulados: não achei a credencial '{apelido}'.")
+        elif extras:
+            for centro in extras:
+                baixar_centro_extra(centro, acesso, download_dir, data_str)
     finally:
         watchdog.cancel()
 
