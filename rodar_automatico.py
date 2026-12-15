@@ -5,7 +5,7 @@ import sys
 import threading
 from datetime import datetime, timedelta
 
-from eorder_execucao_bot import EOrderExecucaoBot
+from eorder_execucao_bot import CENTRO_PADRAO, CENTROS_EXECUCAO, EOrderExecucaoBot
 
 # Nas primeiras rodadas da manhã, reconsulta o dia anterior além de hoje --
 # cobre serviços que a equipe fechou depois da última rodada de ontem (ex:
@@ -18,6 +18,11 @@ HORA_LIMITE_RECONSULTA_ONTEM = 7
 # na mão. TdC sozinho já pode esperar até 20min pelo export (ver espera_max em
 # fazer_tdc), então 25min de teto dá folga sem deixar travar pra sempre.
 WATCHDOG_TIMEOUT_S = 25 * 60
+
+# Cada centro extra e uma sessao a mais no fim da rodada. Sem esticar o
+# watchdog junto, ligar os dois extras faria a propria trava matar a rodada no
+# meio -- e o log diria "passou de 25min" sem dizer que a culpa era disso.
+MINUTOS_POR_CENTRO_EXTRA = 8
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CRED_FILE = os.path.join(BASE_DIR, "credenciais_eorder.json")
@@ -80,9 +85,9 @@ def _descendentes(pid):
     return vistos
 
 
-def _watchdog_forcar_saida():
+def _watchdog_forcar_saida(limite=WATCHDOG_TIMEOUT_S):
     log(
-        f"⏰ Watchdog: rodada passou de {WATCHDOG_TIMEOUT_S // 60}min sem terminar -- "
+        f"⏰ Watchdog: rodada passou de {limite // 60}min sem terminar -- "
         "matando a árvore de processos (Chrome/chromedriver inclusos) e encerrando à "
         "força pra soltar o cadeado e não travar as rodadas seguintes."
     )
@@ -94,6 +99,56 @@ def _watchdog_forcar_saida():
         except Exception:
             pass
     os._exit(1)
+
+
+def centros_extras_de(cred):
+    """Quais centros, alem do Sul, baixar nesta rodada.
+
+    Vem da credencial (`centros_extras: ["leste"]`), nao do codigo: ligar o
+    Leste passa a ser editar um JSON na VPS, sem publicar versao nova.
+    Centro que nao existe sai da lista com aviso em vez de derrubar a rodada
+    inteira do Sul por causa de um erro de digitacao.
+    """
+    pedidos = cred.get("centros_extras") or []
+    if isinstance(pedidos, str):
+        pedidos = [pedidos]
+    bons = []
+    for c in pedidos:
+        c = str(c).strip().lower()
+        if c in ("", CENTRO_PADRAO):
+            continue
+        if c not in CENTROS_EXECUCAO:
+            log(f"⚠️  Centro extra desconhecido, ignorado: {c}")
+            continue
+        if c not in bons:
+            bons.append(c)
+    return bons
+
+
+def baixar_centro_extra(centro, acesso, download_dir, data_str):
+    """Baixa a Execucao de outro Centro Operativo, em sessao propria.
+
+    Em sequencia, depois do Sul, de proposito: um terceiro Chrome em
+    paralelo custaria algumas centenas de MB numa VPS que fica com ~1 GB
+    livre no meio da rodada, e exigiria um login a mais no eOrder. Em
+    sequencia custa so os minutos.
+
+    Este export NAO vai pro Supabase -- ele existe pro painel do WhatsApp,
+    que le o xlsx em disco. Por isso falhar aqui nao e tragedia: o Sul ja
+    terminou e ja publicou antes desta funcao comecar.
+    """
+    bot = EOrderExecucaoBot(lambda m: log(f"[{centro}] {m}"), download_dir,
+                            minimizado=False, centro=centro)
+    try:
+        bot._start_driver()
+        bot._login(acesso["usuario"], acesso["senha"])
+        bot.fazer_busca_execucao(data_str)
+        return True
+    except Exception as e:
+        log(f"❌ Execução do centro {centro} falhou: {e}")
+        return False
+    finally:
+        _fechar(bot)
 
 
 def main():
@@ -116,7 +171,12 @@ def main():
         + f" — modo {modo} ==="
     )
 
-    watchdog = threading.Timer(WATCHDOG_TIMEOUT_S, _watchdog_forcar_saida)
+    extras = centros_extras_de(cred)
+    if extras:
+        log(f"Centros extras nesta rodada, depois do Sul: {', '.join(extras)}")
+    limite_watchdog = WATCHDOG_TIMEOUT_S + len(extras) * MINUTOS_POR_CENTRO_EXTRA * 60
+    watchdog = threading.Timer(limite_watchdog, _watchdog_forcar_saida,
+                               args=(limite_watchdog,))
     watchdog.daemon = True
     watchdog.start()
     try:
@@ -151,6 +211,11 @@ def main():
                 log(f"❌ Erro: {e}")
             finally:
                 _fechar(bot)
+
+        # Depois do Sul ter baixado E publicado. Cada centro em sessao
+        # propria, um de cada vez.
+        for centro in extras:
+            baixar_centro_extra(centro, cred["acesso1"], download_dir, data_str)
     finally:
         watchdog.cancel()
 

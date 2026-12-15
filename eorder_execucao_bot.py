@@ -590,6 +590,24 @@ XP_PLANEJAMENTO  = '//*[@id="TBB_tbm2"]/div[normalize-space(.)="Planejamento"]'
 XP_BUSCA_EXEC    = '//*[@id="TBB_tbm2"]/div[normalize-space(.)="Busca Execução"]'
 XP_CENTRO_OP     = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[1]/tbody[1]/tr[2]/td[1]/table/tbody/tr[2]/td[2]/select'
 CENTRO_OP_VALOR  = "Cosampa - Sul"
+
+# Os centros que este bot sabe baixar. O texto de "eorder" e EXATAMENTE o que
+# aparece na lista de Centro Operativo da tela -- e selecionado por texto
+# visivel, entao um acento fora do lugar quebra.
+#
+# "arquivo" e o prefixo com que o export fica salvo em disco. O Sul fica com
+# EXECUCAO_, que e como o eOrder ja nomeia e como tudo que le ja espera.
+# Os outros levam HIFEN, e isso nao e estetica: a faxina de exports varre
+# glob("EXECUCAO_*.xlsx"), que casa com underline e NAO casa com hifen. Com
+# EXECUCAO_LESTE_ o arquivo do Leste seria apagado pela faxina do Sul a cada
+# 30 min; com EXECUCAO-LESTE_ cada centro so alcanca o proprio, mesmo que um
+# dia alguem esqueca de escopar a faxina.
+CENTROS_EXECUCAO = {
+    "sul":        {"eorder": "Cosampa - Sul",        "arquivo": "EXECUCAO"},
+    "leste":      {"eorder": "Cosampa - Leste",      "arquivo": "EXECUCAO-LESTE"},
+    "centro-sul": {"eorder": "Cosampa - Centro-Sul", "arquivo": "EXECUCAO-CENTRO-SUL"},
+}
+CENTRO_PADRAO = "sul"
 XP_TRES_PONTOS   = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[1]/tbody[1]/tr[2]/td[1]/table/tbody/tr[4]/td[2]/table/tbody/tr/td/div/div[1]/div/div[1]'
 XP_CHK_EMERG     = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[1]/tbody[1]/tr[2]/td[1]/table/tbody/tr[4]/td[2]/table/tbody/tr/td/div/div[2]/div/div/div/table/tbody/tr[2]/td[2]'
 XP_DATA_EXEC_ROW = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[1]/tbody[1]/tr[2]/td[1]/table/tbody/tr[12]/td[1]'
@@ -644,16 +662,27 @@ def _xp_linha_arquivo(nome_export):
 
 
 class EOrderExecucaoBot:
-    def __init__(self, log_cb, download_dir, minimizado=False):
+    def __init__(self, log_cb, download_dir, minimizado=False, centro=CENTRO_PADRAO):
         self.log = log_cb
         self.download_dir = download_dir
         self.minimizado = minimizado
+        if centro not in CENTROS_EXECUCAO:
+            raise ValueError(f"centro desconhecido: {centro}")
+        self.centro = centro
         self.driver = None
         self.stop_flag = False
         self._frame_cache = {}
 
     def _plog(self, msg):
         self.log(msg)
+
+    def _centro_eorder(self):
+        """O texto exato do Centro Operativo na tela do eOrder."""
+        return CENTROS_EXECUCAO[self.centro]["eorder"]
+
+    def _prefixo_arquivo(self):
+        """Como o export deste centro fica salvo em disco."""
+        return CENTROS_EXECUCAO[self.centro]["arquivo"]
 
     def _start_driver(self):
         opts = webdriver.ChromeOptions()
@@ -833,9 +862,10 @@ class EOrderExecucaoBot:
         self._click(XP_BUSCA_EXEC, timeout=20)
 
     def _marcar_centro_operativo(self):
-        self._plog(f"📍 Marcando Centro Operativo: {CENTRO_OP_VALOR}...")
+        alvo = self._centro_eorder()
+        self._plog(f"📍 Marcando Centro Operativo: {alvo}...")
         el = self._find(XP_CENTRO_OP, EC.presence_of_element_located, timeout=20)
-        Select(el).select_by_visible_text(CENTRO_OP_VALOR)
+        Select(el).select_by_visible_text(alvo)
 
     def _desmarcar_emergencia(self):
         self._plog("⚙️  Abrindo opções de filtro...")
@@ -1068,6 +1098,37 @@ class EOrderExecucaoBot:
             self._plog(f"⚠️  O download travou em {maior_parcial / 1048576:.1f} MB e nunca "
                        f"virou .xlsx -- {espera_max}s sem crescer.")
         return None
+
+    def _guardar_export_do_centro(self, timestamp_esperado=None):
+        """Carimba o centro no nome do export recem-baixado.
+
+        Quem nomeia o arquivo e o eOrder, e ele usa EXECUCAO_<data>_<hora>
+        pra TODO centro -- dois centros na mesma pasta ficariam
+        indistinguiveis, e quem le pegaria o do vizinho sem erro nenhum.
+
+        Renomeia e devolve o caminho novo, ou None se algo falhou (ai o
+        arquivo fica como veio: o log diz, e a rodada seguinte tenta de
+        novo).
+        """
+        caminho = self._achar_export_mais_recente(NOME_EXPORT,
+                                                  timestamp_esperado=timestamp_esperado)
+        if not caminho:
+            self._plog(f"⚠️  Não achei o export pra carimbar como {self.centro}.")
+            return None
+        prefixo = self._prefixo_arquivo()
+        base = os.path.basename(caminho)
+        novo = os.path.join(os.path.dirname(caminho),
+                            base.replace(NOME_EXPORT + "_", prefixo + "_", 1))
+        try:
+            os.replace(caminho, novo)
+        except OSError as e:
+            self._plog(f"⚠️  Não consegui renomear o export: {e}")
+            return None
+        self._plog(f"🏷️  Export do {self._centro_eorder()}: {os.path.basename(novo)}")
+        # So o proprio prefixo: a faxina do Sul nao alcanca este arquivo, e
+        # esta aqui nao alcanca o do Sul.
+        self._limpar_exports_antigos(prefixo)
+        return novo
 
     def _limpar_exports_antigos(self, prefixo, manter=1):
         """
@@ -1473,6 +1534,17 @@ class EOrderExecucaoBot:
             time.sleep(5)
             self._plog(f"💾 Verifique a pasta de downloads: {self.download_dir}")
             timestamp_esperado = ok if isinstance(ok, str) else None
+
+            if self.centro != CENTRO_PADRAO:
+                # Centro que nao e o Sul: este arquivo e pro painel do
+                # WhatsApp (campo.py le ele em disco), NAO pra esta
+                # dashboard. Entao aqui so carimba o nome e limpa o antigo
+                # -- nada de Supabase. A tela da TV e do Sul, e publicar
+                # outro centro nela mudaria o que ela mostra sem ninguem ter
+                # pedido.
+                self._guardar_export_do_centro(timestamp_esperado)
+                return ok
+
             caminho = self._publicar_nuvem("Execucao", NOME_EXPORT, COLS_EXECUCAO, timestamp_esperado=timestamp_esperado,
                                             publicar_ao_vivo=publicar_ao_vivo, data_alvo=data_alvo)
             if publicar_ao_vivo:
