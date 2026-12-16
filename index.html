@@ -131,6 +131,24 @@
   }
   .pg-multisel-actions a { font-size:11px;color:var(--navy);font-weight:700;cursor:pointer;text-decoration:none; }
 
+  /* Calendário do filtro de Dias. Era uma lista de caixinhas "01/12, 02/12,
+     03/12..." -- dava pra marcar, mas não dava pra VER o mês: achar a quinta
+     passada virava contagem no dedo. */
+  .op-cal { padding:2px 4px 10px; }
+  .op-cal-mes { font-size:10px;color:var(--gray-400);font-weight:700;text-transform:uppercase;letter-spacing:.6px;padding:6px 2px 6px; }
+  .op-cal-grid { display:grid;grid-template-columns:repeat(7,27px);gap:3px; }
+  .op-cal-wd { font-size:9.5px;color:var(--gray-400);font-weight:700;text-align:center;padding-bottom:3px; }
+  .op-cal-d {
+    height:27px;line-height:27px;text-align:center;font-size:11.5px;font-weight:600;
+    border-radius:7px;cursor:pointer;color:var(--text);border:1px solid transparent;
+  }
+  .op-cal-d:hover { background:var(--gray-100); }
+  .op-cal-d.sel { background:var(--navy);color:var(--accent);border-color:var(--navy); }
+  /* Dia sem nenhuma OS no período: fica visível pra não quebrar o desenho da
+     semana, mas apagado e sem clique -- marcar não mudaria nada. */
+  .op-cal-d.vazio { color:var(--gray-200);cursor:default; }
+  .op-cal-d.vazio:hover { background:transparent; }
+
   .pg-multisel-menu input[type=checkbox] {
     width:14px; height:14px; padding:0; border:1.5px solid var(--gray-200);
     border-radius:4px; background:var(--white); appearance:auto; flex:none;
@@ -671,7 +689,7 @@
     <div class="pg-multisel">
       <div style="font-size:10px;color:var(--gray-400);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Dias</div>
       <button class="pg-multisel-btn" id="op-dias-btn" onclick="opToggleMenuDias()">Todos os dias</button>
-      <div class="pg-multisel-menu" id="op-dias-menu" style="display:none;max-height:280px;overflow-y:auto;"></div>
+      <div class="pg-multisel-menu" id="op-dias-menu" style="display:none;max-height:400px;overflow-y:auto;min-width:238px;"></div>
     </div>
     <div>
       <div style="font-size:10px;color:var(--gray-400);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">&nbsp;</div>
@@ -797,10 +815,13 @@
         <div class="op-panel">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <div>
-              <h3>Top motivos de improdutivo</h3>
-              <div class="op-sub">Resultados que mais geram retrabalho · clique numa barra pra filtrar</div>
+              <h3 id="op-motivos-titulo">Top retornos de improdutivo</h3>
+              <div class="op-sub" id="op-motivos-sub">Resultados que mais geram retrabalho · clique numa barra pra filtrar</div>
             </div>
-            <button onclick="opCopiarMotivos()" id="btn-copiar-motivos" style="background:transparent;border:1px solid var(--gray-200);color:var(--gray-700);border-radius:8px;padding:6px 12px;font-size:11.5px;cursor:pointer;white-space:nowrap;">📋 Copiar</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+              <div style="display:flex;gap:4px;" id="op-chips-motivos"></div>
+              <button onclick="opCopiarMotivos()" id="btn-copiar-motivos" style="background:transparent;border:1px solid var(--gray-200);color:var(--gray-700);border-radius:8px;padding:6px 12px;font-size:11.5px;cursor:pointer;white-space:nowrap;">📋 Copiar</button>
+            </div>
           </div>
           <div class="op-barlist" id="op-motivos-chart"></div>
         </div>
@@ -4199,6 +4220,10 @@ const op = {
   minOs: 10,
   causaRaizFiltro: '',
   motivoFiltro: '',
+  // Qual lado dos retornos o painel "Top retornos" mostra. Até 16/12/2026 só
+  // existia o improdutivo -- mas o produtivo responde a outra pergunta igual
+  // de útil: de tudo que FECHOU, fechou com quê. 'improdutivo'|'produtivo'|'todos'.
+  motivosModo: 'improdutivo',
   evolucaoModo: 'mensal',
   hojeAoVivo: false,
   veiculo: '', // '' = todos, 'MM' = motos, 'LB' = carros -- só afeta o painel "Produtivos por supervisor e mês"
@@ -4316,39 +4341,55 @@ function opToggleMes(key) {
   opCarregar();
 }
 
+// Um calendário por mês marcado em "Período". Clicar num dia liga/desliga
+// aquele dia; dia sem OS nenhuma fica apagado e não clica.
 function opPopularDias() {
   const menu = document.getElementById('op-dias-menu');
   const mesesOrdenados = Array.from(op.mesesSelecionados).sort();
-  let html = '<div class="pg-multisel-actions"><a onclick="opDiaSelAll()">Marcar todos</a><a onclick="opDiaSelNone()">Limpar</a></div>';
+  let html = '<div class="pg-multisel-actions" style="border-top:none;margin-top:0;padding:2px 4px 4px;"><a onclick="opDiaSelAll()">Marcar todos</a><a onclick="opDiaSelNone()">Limpar</a></div>';
+  let temAlgum = false;
   mesesOrdenados.forEach(mesKey => {
     const registros = op.cache[mesKey] || [];
-    const dias = Array.from(new Set(registros.map(r => r.__data).filter(Boolean))).sort();
-    if (!dias.length) return;
-    const label = OP_MESES_LABEL[parseInt(mesKey.split('-')[1], 10) - 1];
-    html += `<div style="font-size:10px;color:var(--gray-400);font-weight:700;text-transform:uppercase;padding:6px 8px 2px;">${label}</div>`;
-    dias.forEach(dia => {
-      const diaNum = dia.split('-')[2];
-      const checked = op.diasSelecionados.has(dia) ? 'checked' : '';
-      html += `<label><input type="checkbox" value="${dia}" ${checked} onchange="opToggleDia('${dia}')"><span>${diaNum}/${mesKey.split('-')[1]}</span></label>`;
-    });
+    const comDado = new Set(registros.map(r => r.__data).filter(Boolean));
+    if (!comDado.size) return;
+    temAlgum = true;
+    const [ano, mes] = mesKey.split('-').map(Number);
+    const label = OP_MESES_LABEL[mes - 1] + ' ' + ano;
+    // getDay() do dia 1 diz em que coluna o mês começa; new Date(ano, mes, 0)
+    // é o último dia do mês (mês é 1-based aqui, então já aponta pro seguinte).
+    const comecaEm = new Date(ano, mes - 1, 1).getDay();
+    const totalDias = new Date(ano, mes, 0).getDate();
+    html += `<div class="op-cal"><div class="op-cal-mes">${label}</div><div class="op-cal-grid">`;
+    ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(d => { html += `<div class="op-cal-wd">${d}</div>`; });
+    for (let i = 0; i < comecaEm; i++) html += '<div></div>';
+    for (let d = 1; d <= totalDias; d++) {
+      const dia = mesKey + '-' + String(d).padStart(2, '0');
+      const tem = comDado.has(dia);
+      const sel = op.diasSelecionados.has(dia);
+      const titulo = tem ? (sel ? 'Clique pra tirar este dia' : 'Clique pra ver só este dia') : 'Sem OS neste dia';
+      html += `<div class="op-cal-d${tem ? '' : ' vazio'}${sel ? ' sel' : ''}" title="${titulo}"${tem ? ` onclick="opToggleDia('${dia}')"` : ''}>${d}</div>`;
+    }
+    html += '</div></div>';
   });
-  menu.innerHTML = html;
+  menu.innerHTML = temAlgum ? html : '<div style="padding:12px 10px;font-size:12px;color:var(--gray-400);">Escolha um mês em "Período" pra ver o calendário.</div>';
   opAtualizaLabelDia();
 }
 function opToggleDia(dia) {
   if (op.diasSelecionados.has(dia)) op.diasSelecionados.delete(dia);
   else op.diasSelecionados.add(dia);
-  opAtualizaLabelDia();
+  opPopularDias(); // redesenha pra marcar/desmarcar o quadradinho
   opRenderAll();
 }
+// Sem checkbox pra varrer: a verdade de quais dias existem está no cache.
 function opDiaSelAll() {
-  document.querySelectorAll('#op-dias-menu input[type=checkbox]').forEach(cb => { cb.checked = true; op.diasSelecionados.add(cb.value); });
-  opAtualizaLabelDia(); opRenderAll();
+  Array.from(op.mesesSelecionados).forEach(mesKey => {
+    (op.cache[mesKey] || []).forEach(r => { if (r.__data) op.diasSelecionados.add(r.__data); });
+  });
+  opPopularDias(); opRenderAll();
 }
 function opDiaSelNone() {
-  document.querySelectorAll('#op-dias-menu input[type=checkbox]').forEach(cb => cb.checked = false);
   op.diasSelecionados.clear();
-  opAtualizaLabelDia(); opRenderAll();
+  opPopularDias(); opRenderAll();
 }
 function opAtualizaLabelDia() {
   const n = op.diasSelecionados.size;
@@ -4619,7 +4660,12 @@ function opPopularServicos() {
 
   const menu = document.getElementById('op-servico-menu');
   let html = '<div class="pg-multisel-actions"><a onclick="opServicoSelAll()">Marcar todos</a><a onclick="opServicoSelNone()">Limpar</a></div>';
+  // O menu segue o chip de "Tipo": marcar Ligação Nova lá em cima deixa aqui
+  // só os códigos de Ligação Nova. Os dois filtros sempre conversaram (o
+  // opSetTipo já marca os códigos da categoria), mas o menu continuava
+  // listando os quatro grupos -- e a impressão era de que não conversavam.
   Object.keys(grupos).forEach(g => {
+    if (op.tipo && g !== op.tipo) return;
     if (!grupos[g].length) return;
     html += `<div style="font-size:10px;color:var(--gray-400);font-weight:700;text-transform:uppercase;padding:6px 8px 2px;">${g}</div>`;
     grupos[g].forEach(({ cod, desc }) => {
@@ -4646,8 +4692,17 @@ function opServicoSelNone() {
   opAtualizaLabelServico(); opRenderAll();
 }
 function opAtualizaLabelServico() {
-  const n = op.servicosSelecionados.size;
-  document.getElementById('op-servico-btn').textContent = n === 0 ? 'Todos' : (n + ' selecionado' + (n > 1 ? 's' : ''));
+  // Conta o que está marcado NO MENU, não o tamanho do conjunto: o opSetTipo
+  // marca todos os códigos daquela categoria que existem no de-para (36 na
+  // Ligação Nova), mas o menu só lista os que aparecem no período carregado
+  // (26 em dezembro). O rótulo dizia 36 e a lista mostrava 26 -- os 10 de
+  // diferença não filtram nada, só assustam.
+  const marcados = document.querySelectorAll('#op-servico-menu input[type=checkbox]:checked').length;
+  const n = marcados || (document.querySelector('#op-servico-menu input[type=checkbox]') ? 0 : op.servicosSelecionados.size);
+  // Com o Tipo marcado, "26 selecionados" não dizia de quê. Dizer "26 de
+  // Ligação Nova" responde na hora se o filtro de cima pegou.
+  const deOnde = op.tipo ? (' de ' + op.tipo) : '';
+  document.getElementById('op-servico-btn').textContent = n === 0 ? 'Todos' : (n + ' selecionado' + (n > 1 ? 's' : '') + deOnde);
 }
 function opToggleMenuServico() {
   const m = document.getElementById('op-servico-menu');
@@ -4771,7 +4826,9 @@ function opRegistrosFiltrados(opcoes) {
   if (op.servicosSelecionados.size) out = out.filter(r => op.servicosSelecionados.has(opCodigoServico(r)));
   if (op.supervisor && !opcoes.semSupervisor) out = out.filter(r => getSupervisor(r['Recurso/Equipe']) === op.supervisor);
   if (op.causaRaizFiltro) out = out.filter(r => opClassificar(r) === 'IMPRODUTIVO' && opCausaRaiz(r) === op.causaRaizFiltro);
-  if (op.motivoFiltro) out = out.filter(r => opClassificar(r) === 'IMPRODUTIVO' && (r['Resultado'] || '').trim() === op.motivoFiltro);
+  // Sem amarrar em IMPRODUTIVO: o painel passou a listar retorno produtivo
+  // também, e clicar num deles devolvia lista vazia.
+  if (op.motivoFiltro) out = out.filter(r => (r['Resultado'] || '').trim() === op.motivoFiltro);
   if (op.busca) {
     const q = op.busca.toLowerCase();
     out = out.filter(r => (r['Cliente'] || '').toLowerCase().includes(q) || (r['Código Cliente'] || '').toString().toLowerCase().includes(q));
@@ -4827,7 +4884,8 @@ function opRenderResumo(dados) {
   const porTipo = {};
   const clientesTodos = new Set();
   const causaRaizCount = {};
-  const motivoCount = {};
+  const motivoCount = {};      // retornos das improdutivas
+  const motivoCountProd = {};  // retornos das produtivas
   const porMesTotais = {};
 
   dados.forEach(r => {
@@ -4853,6 +4911,8 @@ function opRenderResumo(dados) {
         porMesTotais[mesKey].produtivo++;
         porMesTotais[mesKey].produtivoCat[cat] = (porMesTotais[mesKey].produtivoCat[cat] || 0) + 1;
       }
+      const motivoP = (r['Resultado'] || '').trim();
+      if (motivoP) motivoCountProd[motivoP] = (motivoCountProd[motivoP] || 0) + 1;
     } else if (classif === 'IMPRODUTIVO') {
       improdutivo++; porTipo[cat].improdutivo++;
       const cr = opCausaRaiz(r);
@@ -5060,13 +5120,57 @@ function opRenderResumo(dados) {
     return `<div class="op-row2" onclick="opFiltrarCausaRaiz('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}"><div class="op-lbl" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxCausa * 100)}%;background:var(--accent);"></div></div><div class="op-val">${pct.toFixed(0)}%</div></div>`;
   }).join('') || '<div style="color:var(--gray-400);font-size:12px;">Sem improdutivas no filtro</div>';
 
-  const motivosOrdenados = Object.entries(motivoCount).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  // Os dois lados do retorno. Um mesmo código de Resultado só cai num lado (é
+  // ele que decide a classificação), mas somo em vez de sobrescrever: se um dia
+  // a regra mudar, prefiro total certo a total silenciosamente perdido.
+  const motivosTodos = {};
+  Object.entries(motivoCount).forEach(([k, v]) => { motivosTodos[k] = (motivosTodos[k] || 0) + v; });
+  Object.entries(motivoCountProd).forEach(([k, v]) => { motivosTodos[k] = (motivosTodos[k] || 0) + v; });
+  const fonteMotivos = op.motivosModo === 'produtivo' ? motivoCountProd
+                     : op.motivosModo === 'todos' ? motivosTodos
+                     : motivoCount;
+  const motivosOrdenados = Object.entries(fonteMotivos).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const maxMotivo = motivosOrdenados.length ? motivosOrdenados[0][1] : 1;
-  opUltimosMotivos = motivosOrdenados.map(([nome, qtd]) => ({ nome, qtd }));
+  const ladoDe = (nome) => (motivoCount[nome] ? 'improdutivo' : (motivoCountProd[nome] ? 'produtivo' : ''));
+  opUltimosMotivos = motivosOrdenados.map(([nome, qtd]) => ({ nome, qtd, lado: ladoDe(nome) }));
+
+  opRenderChipsMotivos();
+  const tituloEl = document.getElementById('op-motivos-titulo');
+  const subEl = document.getElementById('op-motivos-sub');
+  if (tituloEl) tituloEl.textContent = op.motivosModo === 'produtivo' ? 'Top retornos de produtivo'
+                                     : op.motivosModo === 'todos' ? 'Top retornos'
+                                     : 'Top retornos de improdutivo';
+  if (subEl) subEl.textContent = op.motivosModo === 'produtivo'
+    ? 'Com que resultado o serviço foi fechado · clique numa barra pra filtrar'
+    : op.motivosModo === 'todos'
+      ? 'Verde fechou, vermelho voltou · clique numa barra pra filtrar'
+      : 'Resultados que mais geram retrabalho · clique numa barra pra filtrar';
+
+  const vazioMsg = op.motivosModo === 'produtivo' ? 'Sem produtivas no filtro'
+                 : op.motivosModo === 'todos' ? 'Sem retornos no filtro'
+                 : 'Sem improdutivas no filtro';
   document.getElementById('op-motivos-chart').innerHTML = motivosOrdenados.map(([nome, qtd]) => {
     const ativo = op.motivoFiltro === nome;
-    return `<div class="op-row2" onclick="opFiltrarMotivo('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}"><div class="op-lbl" title="${nome}" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxMotivo * 100)}%;background:var(--red);"></div></div><div class="op-val">${qtd.toLocaleString('pt-BR')}</div></div>`;
-  }).join('') || '<div style="color:var(--gray-400);font-size:12px;">Sem improdutivas no filtro</div>';
+    const cor = ladoDe(nome) === 'produtivo' ? 'var(--green)' : 'var(--red)';
+    return `<div class="op-row2" onclick="opFiltrarMotivo('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}"><div class="op-lbl" title="${nome}" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxMotivo * 100)}%;background:${cor};"></div></div><div class="op-val">${qtd.toLocaleString('pt-BR')}</div></div>`;
+  }).join('') || `<div style="color:var(--gray-400);font-size:12px;">${vazioMsg}</div>`;
+}
+
+function opRenderChipsMotivos() {
+  const el = document.getElementById('op-chips-motivos');
+  if (!el) return;
+  el.innerHTML = [['Improdutivo', 'improdutivo'], ['Produtivo', 'produtivo'], ['Todos', 'todos']].map(([label, v]) => {
+    const active = op.motivosModo === v;
+    return `<div class="pg-tipo-btn ${active ? 'active' : ''}" onclick="opSetMotivosModo('${v}')">${label}</div>`;
+  }).join('');
+}
+// Trocar de lado solta o retorno que estava marcado: ele some da lista nova,
+// e o filtro ficaria preso num nome que ninguém mais vê pra desmarcar.
+function opSetMotivosModo(v) {
+  if (op.motivosModo === v) return;
+  op.motivosModo = v;
+  op.motivoFiltro = '';
+  opRenderAll();
 }
 
 function opFiltrarCausaRaiz(nome) {
@@ -5088,8 +5192,8 @@ function opCopiarCausaRaiz() {
   opCopiarTexto(linhas.join('\n'), 'btn-copiar-causaraiz');
 }
 function opCopiarMotivos() {
-  const linhas = ['Motivo\tImprodutivas'];
-  opUltimosMotivos.forEach(l => linhas.push(`${l.nome}\t${l.qtd}`));
+  const linhas = ['Retorno\tLado\tQuantidade'];
+  opUltimosMotivos.forEach(l => linhas.push(`${l.nome}\t${l.lado === 'produtivo' ? 'Produtivo' : 'Improdutivo'}\t${l.qtd}`));
   opCopiarTexto(linhas.join('\n'), 'btn-copiar-motivos');
 }
 function opCopiarEvolucaoCorte() {
