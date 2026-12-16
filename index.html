@@ -4916,7 +4916,14 @@ function opRenderResumo(dados) {
   const causaRaizCount = {};
   const motivoCount = {};      // retornos das improdutivas
   const motivoCountProd = {};  // retornos das produtivas
-  const notaPorMotivo = {};    // retorno -> { nota: quantidade }
+  // UM MAPA POR LADO, de propósito. Seis códigos (LBTVI6, VPCE01, MMLE04,
+  // ACTV05, MMLE01, LNAVI6) têm a classificação decidida pela PRÓPRIA Nota
+  // Codificada -- ver RESULTADO_REGRAS_NOTA. Então o mesmo texto de Resultado
+  // ("LBTVI6-Retornos Improdutivos sem evidência") aparece dos dois lados, e
+  // um mapa só misturava tudo: a barra do LBTVI6 mostrava 2 improdutivas e a
+  // quebra embaixo somava 13, porque trazia junto as 11 produtivas.
+  const notaPorMotivoImprod = {};
+  const notaPorMotivoProd = {};
   const porMesTotais = {};
 
   dados.forEach(r => {
@@ -4945,7 +4952,7 @@ function opRenderResumo(dados) {
       const motivoP = (r['Resultado'] || '').trim();
       if (motivoP) {
         motivoCountProd[motivoP] = (motivoCountProd[motivoP] || 0) + 1;
-        opContarNota(notaPorMotivo, motivoP, r);
+        opContarNota(notaPorMotivoProd, motivoP, r);
       }
     } else if (classif === 'IMPRODUTIVO') {
       improdutivo++; porTipo[cat].improdutivo++;
@@ -4960,7 +4967,7 @@ function opRenderResumo(dados) {
       const motivo = (r['Resultado'] || '').trim();
       if (motivo) {
         motivoCount[motivo] = (motivoCount[motivo] || 0) + 1;
-        opContarNota(notaPorMotivo, motivo, r);
+        opContarNota(notaPorMotivoImprod, motivo, r);
       }
     } else if (classif === 'DEVOLVIDO') {
       devolvido++;
@@ -5166,12 +5173,22 @@ function opRenderResumo(dados) {
   const fonteMotivos = op.motivosModo === 'produtivo' ? motivoCountProd
                      : op.motivosModo === 'todos' ? motivosTodos
                      : motivoCount;
+  // A quebra tem que vir do MESMO lado que a barra de cima, senão o detalhe
+  // não fecha com o total (ver o comentário dos dois mapas, acima).
+  const notasDe = (nome) => {
+    if (op.motivosModo === 'produtivo') return notaPorMotivoProd[nome] || {};
+    if (op.motivosModo === 'improdutivo') return notaPorMotivoImprod[nome] || {};
+    const junto = {};
+    Object.entries(notaPorMotivoImprod[nome] || {}).forEach(([k, v]) => { junto[k] = (junto[k] || 0) + v; });
+    Object.entries(notaPorMotivoProd[nome] || {}).forEach(([k, v]) => { junto[k] = (junto[k] || 0) + v; });
+    return junto;
+  };
   const motivosOrdenados = Object.entries(fonteMotivos).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const maxMotivo = motivosOrdenados.length ? motivosOrdenados[0][1] : 1;
   const ladoDe = (nome) => (motivoCount[nome] ? 'improdutivo' : (motivoCountProd[nome] ? 'produtivo' : ''));
   opUltimosMotivos = motivosOrdenados.map(([nome, qtd]) => ({
     nome, qtd, lado: ladoDe(nome),
-    notas: Object.entries(notaPorMotivo[nome] || {}).sort((a, b) => b[1] - a[1]),
+    notas: Object.entries(notasDe(nome)).sort((a, b) => b[1] - a[1]),
   }));
 
   opRenderChipsMotivos();
@@ -5192,7 +5209,7 @@ function opRenderResumo(dados) {
   document.getElementById('op-motivos-chart').innerHTML = motivosOrdenados.map(([nome, qtd]) => {
     const ativo = op.motivoFiltro === nome;
     const cor = ladoDe(nome) === 'produtivo' ? 'var(--green)' : 'var(--red)';
-    const notas = Object.entries(notaPorMotivo[nome] || {}).sort((a, b) => b[1] - a[1]);
+    const notas = Object.entries(notasDe(nome)).sort((a, b) => b[1] - a[1]);
     const aberto = op.motivosAbertos.has(nome);
     // Só 19% das linhas trazem Nota Codificada -- a seta aparece apenas em quem
     // tem o que abrir, em vez de prometer detalhe e entregar nada. Os retornos
