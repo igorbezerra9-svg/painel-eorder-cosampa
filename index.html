@@ -208,6 +208,14 @@
   .op-barlist .op-track { flex:1; height:14px; background:var(--gray-100); border-radius:4px; overflow:hidden; }
   .op-barlist .op-fill { height:100%; border-radius:4px; }
   .op-barlist .op-val { width:52px; text-align:right; font-size:11.5px; font-family:var(--font-mono); color:var(--text); flex-shrink:0; }
+  /* Quebra do retorno pela Nota Codificada -- o detalhe que o campo escreveu. */
+  .op-barlist .op-caret { width:11px; flex:none; color:var(--gray-400); font-size:9px; cursor:pointer; user-select:none; }
+  .op-barlist .op-caret:hover { color:var(--text); }
+  .op-barlist .op-sub2 { display:flex; align-items:center; gap:8px; margin:0 0 6px 0; padding-left:15px; }
+  .op-barlist .op-lbl2 { width:195px; font-size:10.5px; color:var(--gray-400); flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .op-barlist .op-track2 { flex:1; height:8px; background:var(--gray-100); border-radius:3px; overflow:hidden; }
+  .op-barlist .op-fill2 { height:100%; border-radius:3px; opacity:.5; }
+  .op-barlist .op-val2 { width:52px; text-align:right; font-size:10.5px; font-family:var(--font-mono); color:var(--gray-400); flex:none; }
   .op-table { width:100%; border-collapse:collapse; }
   .op-table thead th { text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.4px; color:var(--gray-400); font-weight:700; padding:8px 12px; border-top:1px solid var(--gray-200); border-bottom:1px solid var(--gray-200); cursor:pointer; white-space:nowrap; }
   .op-table tbody tr { border-bottom:1px solid var(--gray-100); cursor:pointer; }
@@ -4224,6 +4232,8 @@ const op = {
   // existia o improdutivo -- mas o produtivo responde a outra pergunta igual
   // de útil: de tudo que FECHOU, fechou com quê. 'improdutivo'|'produtivo'|'todos'.
   motivosModo: 'improdutivo',
+  // Quais retornos estão abertos mostrando a quebra por Nota Codificada.
+  motivosAbertos: new Set(),
   evolucaoModo: 'mensal',
   hojeAoVivo: false,
   veiculo: '', // '' = todos, 'MM' = motos, 'LB' = carros -- só afeta o painel "Produtivos por supervisor e mês"
@@ -4233,6 +4243,25 @@ let opUltimoPorBucket = {};
 let opUltimosBucketsOrdenados = [];
 let opUltimaEvolucaoCorte = [];
 function opEscJs(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+
+// A Nota Codificada vem do eOrder ora com o código na frente, ora sem: o mesmo
+// motivo aparece como "EXTR-NECESSITA EXTENSAO DE REDE" (584) e "NECESSITA
+// EXTENSAO DE REDE" (50), e "CASA FECHADA" vinha partido em TRÊS. Medido em
+// out+nov+dez/2026: 13 motivos contados em dobro ou triplo assim -- o pior é
+// "DEFEITO TECNICO CLIENTE", 125 com código e 124 sem, quase meio a meio, que
+// de olho nu parecem dois motivos médios em vez de um grande.
+// Agrupar pelo TEXTO, não pelo código: o mesmo código DEFT aparece com dois
+// textos diferentes ("PADRÃO COM DEFEITO TÉCNICO" e "DEFEITO TECNICO CLIENTE"),
+// e dois códigos diferentes (SNEX e SNEC) aparecem com o mesmo texto.
+function opNormalizaNota(n) {
+  return String(n || '').trim().replace(/^[A-Za-z0-9]{4}\s*-\s*/, '').trim();
+}
+function opContarNota(mapa, motivo, r) {
+  const nota = opNormalizaNota(r['Nota Codificada']);
+  if (!nota) return;
+  if (!mapa[motivo]) mapa[motivo] = {};
+  mapa[motivo][nota] = (mapa[motivo][nota] || 0) + 1;
+}
 function opFiltroAtivoLabel() {
   if (op.causaRaizFiltro) return ' · causa raiz: ' + op.causaRaizFiltro;
   if (op.motivoFiltro) return ' · motivo: ' + op.motivoFiltro;
@@ -4886,6 +4915,7 @@ function opRenderResumo(dados) {
   const causaRaizCount = {};
   const motivoCount = {};      // retornos das improdutivas
   const motivoCountProd = {};  // retornos das produtivas
+  const notaPorMotivo = {};    // retorno -> { nota: quantidade }
   const porMesTotais = {};
 
   dados.forEach(r => {
@@ -4912,7 +4942,10 @@ function opRenderResumo(dados) {
         porMesTotais[mesKey].produtivoCat[cat] = (porMesTotais[mesKey].produtivoCat[cat] || 0) + 1;
       }
       const motivoP = (r['Resultado'] || '').trim();
-      if (motivoP) motivoCountProd[motivoP] = (motivoCountProd[motivoP] || 0) + 1;
+      if (motivoP) {
+        motivoCountProd[motivoP] = (motivoCountProd[motivoP] || 0) + 1;
+        opContarNota(notaPorMotivo, motivoP, r);
+      }
     } else if (classif === 'IMPRODUTIVO') {
       improdutivo++; porTipo[cat].improdutivo++;
       const cr = opCausaRaiz(r);
@@ -4924,7 +4957,10 @@ function opRenderResumo(dados) {
       }
       causaRaizCount[cr] = (causaRaizCount[cr] || 0) + 1;
       const motivo = (r['Resultado'] || '').trim();
-      if (motivo) motivoCount[motivo] = (motivoCount[motivo] || 0) + 1;
+      if (motivo) {
+        motivoCount[motivo] = (motivoCount[motivo] || 0) + 1;
+        opContarNota(notaPorMotivo, motivo, r);
+      }
     } else if (classif === 'DEVOLVIDO') {
       devolvido++;
     }
@@ -5132,7 +5168,10 @@ function opRenderResumo(dados) {
   const motivosOrdenados = Object.entries(fonteMotivos).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const maxMotivo = motivosOrdenados.length ? motivosOrdenados[0][1] : 1;
   const ladoDe = (nome) => (motivoCount[nome] ? 'improdutivo' : (motivoCountProd[nome] ? 'produtivo' : ''));
-  opUltimosMotivos = motivosOrdenados.map(([nome, qtd]) => ({ nome, qtd, lado: ladoDe(nome) }));
+  opUltimosMotivos = motivosOrdenados.map(([nome, qtd]) => ({
+    nome, qtd, lado: ladoDe(nome),
+    notas: Object.entries(notaPorMotivo[nome] || {}).sort((a, b) => b[1] - a[1]),
+  }));
 
   opRenderChipsMotivos();
   const tituloEl = document.getElementById('op-motivos-titulo');
@@ -5152,8 +5191,28 @@ function opRenderResumo(dados) {
   document.getElementById('op-motivos-chart').innerHTML = motivosOrdenados.map(([nome, qtd]) => {
     const ativo = op.motivoFiltro === nome;
     const cor = ladoDe(nome) === 'produtivo' ? 'var(--green)' : 'var(--red)';
-    return `<div class="op-row2" onclick="opFiltrarMotivo('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}"><div class="op-lbl" title="${nome}" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxMotivo * 100)}%;background:${cor};"></div></div><div class="op-val">${qtd.toLocaleString('pt-BR')}</div></div>`;
+    const notas = Object.entries(notaPorMotivo[nome] || {}).sort((a, b) => b[1] - a[1]);
+    const aberto = op.motivosAbertos.has(nome);
+    // Só 19% das linhas trazem Nota Codificada -- a seta aparece apenas em quem
+    // tem o que abrir, em vez de prometer detalhe e entregar nada. Os retornos
+    // numéricos de Corte/Religação (0021, 0002...) vêm sempre com a nota vazia.
+    const seta = notas.length
+      ? `<span class="op-caret" onclick="event.stopPropagation();opToggleMotivo('${opEscJs(nome)}')" title="${aberto ? 'Fechar' : 'Abrir'} a quebra por Nota Codificada">${aberto ? '▾' : '▸'}</span>`
+      : '<span class="op-caret"></span>';
+    let html = `<div class="op-row2" onclick="opFiltrarMotivo('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}">${seta}<div class="op-lbl" title="${nome}" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxMotivo * 100)}%;background:${cor};"></div></div><div class="op-val">${qtd.toLocaleString('pt-BR')}</div></div>`;
+    if (aberto && notas.length) {
+      // Barra proporcional ao PRÓPRIO retorno, não ao maior do painel: a
+      // pergunta aqui é "dentro desses 143, quanto é cada coisa".
+      html += notas.map(([nota, n]) => `<div class="op-sub2"><div class="op-lbl2" title="${nota}">${nota}</div><div class="op-track2"><div class="op-fill2" style="width:${(n / qtd * 100)}%;background:${cor};"></div></div><div class="op-val2">${n.toLocaleString('pt-BR')}</div></div>`).join('');
+    }
+    return html;
   }).join('') || `<div style="color:var(--gray-400);font-size:12px;">${vazioMsg}</div>`;
+}
+
+function opToggleMotivo(nome) {
+  if (op.motivosAbertos.has(nome)) op.motivosAbertos.delete(nome);
+  else op.motivosAbertos.add(nome);
+  opRenderResumo();
 }
 
 function opRenderChipsMotivos() {
@@ -5192,8 +5251,14 @@ function opCopiarCausaRaiz() {
   opCopiarTexto(linhas.join('\n'), 'btn-copiar-causaraiz');
 }
 function opCopiarMotivos() {
-  const linhas = ['Retorno\tLado\tQuantidade'];
-  opUltimosMotivos.forEach(l => linhas.push(`${l.nome}\t${l.lado === 'produtivo' ? 'Produtivo' : 'Improdutivo'}\t${l.qtd}`));
+  const linhas = ['Retorno\tNota Codificada\tLado\tQuantidade'];
+  opUltimosMotivos.forEach(l => {
+    const lado = l.lado === 'produtivo' ? 'Produtivo' : 'Improdutivo';
+    linhas.push(`${l.nome}\t\t${lado}\t${l.qtd}`);
+    // A quebra vai junto mesmo com a linha fechada na tela: quem cola isso numa
+    // planilha quer o detalhe, não o estado dos cliques.
+    l.notas.forEach(([nota, n]) => linhas.push(`\t${nota}\t${lado}\t${n}`));
+  });
   opCopiarTexto(linhas.join('\n'), 'btn-copiar-motivos');
 }
 function opCopiarEvolucaoCorte() {
