@@ -155,8 +155,13 @@ def acesso_do_painel(cred, centro):
     alvo = (url.rstrip("/") + "/acesso-eorder?completo=1"
             + "&token=" + urllib.parse.quote(str(token))
             + "&regiao=" + urllib.parse.quote(centro))
+    # O User-Agent nao e enfeite: o painel esta atras da Cloudflare, que
+    # barra o "Python-urllib" padrao com 403 e "error code: 1010" -- um 403
+    # que NAO vem do Worker e que ia parecer token errado. Nome generico de
+    # proposito: nao tem por que levar dado de ninguem no cabecalho.
+    pedido = urllib.request.Request(alvo, headers={"User-Agent": "cosampa-eorder-bot"})
     try:
-        with urllib.request.urlopen(alvo, timeout=20) as r:
+        with urllib.request.urlopen(pedido, timeout=20) as r:
             d = json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code != 404:
