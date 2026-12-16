@@ -5705,6 +5705,16 @@ function opCopiarClientes() {
   opCopiarTexto(linhas.join('\n'), 'btn-copiar-clientes');
 }
 
+// O tipo de serviço como o eOrder escreve: "NOVLBT - LIGACAO NOVA...".
+// A coluna mostrava a CATEGORIA (opCategoriaServico), que responde "Ligação
+// Nova" e para por aí -- e Ligação Nova sozinha tem 26 códigos diferentes.
+// Quem abre a ficha de um cliente quer saber QUAL ordem foi, não a família.
+// A categoria continua ali, no tooltip.
+function opTipoServicoTexto(r) {
+  const t = (r['Tipo Remessa WIN'] || r[' Tipo de Serviço'] || r['Tipo de Serviço'] || '').trim();
+  return t || opCategoriaServico(r) || '—';
+}
+
 function opModalTheadPadrao() {
   document.getElementById('op-modal-thead').innerHTML = `
     <th style="padding:8px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:1px;white-space:nowrap;">Data</th>
@@ -5728,7 +5738,7 @@ function opAbrirModalCliente(cod) {
     return `<tr style="border-bottom:1px solid #e8edf5;">
       <td style="padding:7px 10px;font-size:11px;white-space:nowrap;">${dataFim || '—'}</td>
       <td style="padding:7px 10px;font-family:monospace;font-size:11px;color:#1565c0;white-space:nowrap;">${r['Numero de Serviço'] || '—'}</td>
-      <td style="padding:7px 10px;font-size:11px;">${opCategoriaServico(r)}</td>
+      <td style="padding:7px 10px;font-size:11px;" title="Categoria: ${opCategoriaServico(r)}">${opTipoServicoTexto(r)}</td>
       <td style="padding:7px 10px;font-size:11px;">${r['Resultado'] || '—'}</td>
       <td style="padding:7px 10px;font-family:monospace;font-size:11px;">${r['Recurso/Equipe'] || '—'}</td>
       <td style="padding:7px 10px;font-size:11px;white-space:nowrap;">${opDuracaoExecucao(r)}</td>
