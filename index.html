@@ -4235,6 +4235,12 @@ const op = {
   motivosModo: 'improdutivo',
   // Quais retornos estão abertos mostrando a quebra por Nota Codificada.
   motivosAbertos: new Set(),
+  // 'retorno' = lista por código de Resultado (LBTVI4, 0021...) com a quebra
+  // por baixo. 'motivo' = só os submotivos, somados entre TODOS os retornos --
+  // "extensão de rede" numa linha só, em vez de espalhada por LBTVI6, MMLE04
+  // e ACTV05.
+  motivosVisao: 'retorno',
+  notaFiltro: '',
   evolucaoModo: 'mensal',
   hojeAoVivo: false,
   veiculo: '', // '' = todos, 'MM' = motos, 'LB' = carros -- só afeta o painel "Produtivos por supervisor e mês"
@@ -4257,13 +4263,47 @@ function opEscJs(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'
 function opNormalizaNota(n) {
   return String(n || '').trim().replace(/^[A-Za-z0-9]{4}\s*-\s*/, '').trim();
 }
-function opContarNota(mapa, motivo, r) {
+// Famílias de submotivo. O eOrder escreve a mesma coisa de várias formas --
+// "CASA FECHADA", "CASA FECHADA PRIMEIRA VISITA", "UNIDADE FECHADA", e até
+// "SERVIÇO EM DESACORDO COM O PEDIDOs" com s minúsculo no fim. Medido em
+// out+nov+dez/2026 sobre 85 notas distintas.
+// A ORDEM IMPORTA: "NECESSITA EXTENSÃO DE REDE COM DT" casa com extensão de
+// rede E com defeito técnico -- fica em extensão de rede, que é o que de fato
+// trava o serviço. O que não casa com nada fica com o próprio texto: prefiro
+// cauda longa a juntar coisa que não é a mesma. Por isso "necessita aferição"
+// e "aferição executada" NÃO viram uma família só, nem "não conformidade
+// loja" e "call center", que têm responsáveis diferentes.
+const OP_FAMILIAS_NOTA = [
+  [/EXTENSAO DE REDE/, 'Necessita extensão de rede'],
+  [/DEFEITO TECNICO|DEF TECNICO/, 'Defeito técnico no padrão'],
+  [/CASA FECHAD|CASA FECHA |UNIDADE FECHADA|IMOVEL FECHADO/, 'Casa/unidade fechada'],
+  [/NAO LOCALIZAD/, 'Não localizada'],
+  [/DESISTENCIA/, 'Desistência do cliente'],
+  [/DESACORDO/, 'Serviço ou pedido em desacordo'],
+  [/SEM RESPONSAVEL/, 'Sem responsável no imóvel'],
+  [/SUBDIVIDID/, 'Não subdividida'],
+  [/RISCO|INSEGURA/, 'Risco / condição insegura'],
+  [/SEM ACESSO|ACESSO NAO PERMITIDO/, 'Sem acesso ao local'],
+  [/VISTORIA E LIGA|VISTORIA E LIG EXEC|^LIGACAO EXECUTADA/, 'Vistoria e ligação executada'],
+  [/TROCA DE MEDIDOR|SUB MEDIDOR|SUBSTITUICAO DE MEDIDOR|SUBST MEDIDOR/, 'Executado com troca de medidor'],
+];
+function opFamiliaNota(nota) {
+  const seco = _semAcento(String(nota || '').toUpperCase());
+  for (const [re, nome] of OP_FAMILIAS_NOTA) if (re.test(seco)) return nome;
+  return nota;
+}
+
+function opContarNota(mapa, motivo, r, vazios) {
   const nota = opNormalizaNota(r['Nota Codificada']);
-  if (!nota) return;
+  // Quem não tem nota precisa ser CONTADO, não só ignorado: na visão por
+  // motivo ele some da lista, e sem esse número a soma das barras não bate
+  // com o total do painel -- pareceria dado faltando em vez de campo vazio.
+  if (!nota) { if (vazios) vazios.n++; return; }
   if (!mapa[motivo]) mapa[motivo] = {};
   mapa[motivo][nota] = (mapa[motivo][nota] || 0) + 1;
 }
 function opFiltroAtivoLabel() {
+  if (op.notaFiltro) return ' · motivo: ' + op.notaFiltro;
   if (op.causaRaizFiltro) return ' · causa raiz: ' + op.causaRaizFiltro;
   if (op.motivoFiltro) return ' · motivo: ' + op.motivoFiltro;
   return '';
@@ -4859,6 +4899,7 @@ function opRegistrosFiltrados(opcoes) {
   // Sem amarrar em IMPRODUTIVO: o painel passou a listar retorno produtivo
   // também, e clicar num deles devolvia lista vazia.
   if (op.motivoFiltro) out = out.filter(r => (r['Resultado'] || '').trim() === op.motivoFiltro);
+  if (op.notaFiltro) out = out.filter(r => opFamiliaNota(opNormalizaNota(r['Nota Codificada'])) === op.notaFiltro);
   if (op.busca) {
     const q = op.busca.toLowerCase();
     out = out.filter(r => (r['Cliente'] || '').toLowerCase().includes(q) || (r['Código Cliente'] || '').toString().toLowerCase().includes(q));
@@ -4924,6 +4965,8 @@ function opRenderResumo(dados) {
   // quebra embaixo somava 13, porque trazia junto as 11 produtivas.
   const notaPorMotivoImprod = {};
   const notaPorMotivoProd = {};
+  const semNotaImprod = { n: 0 };
+  const semNotaProd = { n: 0 };
   const porMesTotais = {};
 
   dados.forEach(r => {
@@ -4952,7 +4995,7 @@ function opRenderResumo(dados) {
       const motivoP = (r['Resultado'] || '').trim();
       if (motivoP) {
         motivoCountProd[motivoP] = (motivoCountProd[motivoP] || 0) + 1;
-        opContarNota(notaPorMotivoProd, motivoP, r);
+        opContarNota(notaPorMotivoProd, motivoP, r, semNotaProd);
       }
     } else if (classif === 'IMPRODUTIVO') {
       improdutivo++; porTipo[cat].improdutivo++;
@@ -4967,7 +5010,7 @@ function opRenderResumo(dados) {
       const motivo = (r['Resultado'] || '').trim();
       if (motivo) {
         motivoCount[motivo] = (motivoCount[motivo] || 0) + 1;
-        opContarNota(notaPorMotivoImprod, motivo, r);
+        opContarNota(notaPorMotivoImprod, motivo, r, semNotaImprod);
       }
     } else if (classif === 'DEVOLVIDO') {
       devolvido++;
@@ -5183,21 +5226,57 @@ function opRenderResumo(dados) {
     Object.entries(notaPorMotivoProd[nome] || {}).forEach(([k, v]) => { junto[k] = (junto[k] || 0) + v; });
     return junto;
   };
-  const motivosOrdenados = Object.entries(fonteMotivos).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  // Visão por MOTIVO: joga fora o agrupamento por código de Resultado e soma
+  // os submotivos entre todos os retornos, juntando as variações de escrita
+  // (ver OP_FAMILIAS_NOTA). "Extensão de rede" numa linha só, em vez de
+  // espalhada por LBTVI6, MMLE04 e ACTV05.
+  const familiaTotal = {}, familiaDetalhe = {}, familiaLado = {};
+  const somarFamilias = (mapa, lado) => {
+    Object.values(mapa).forEach(notas => Object.entries(notas).forEach(([nota, n]) => {
+      const fam = opFamiliaNota(nota);
+      familiaTotal[fam] = (familiaTotal[fam] || 0) + n;
+      if (!familiaDetalhe[fam]) familiaDetalhe[fam] = {};
+      familiaDetalhe[fam][nota] = (familiaDetalhe[fam][nota] || 0) + n;
+      if (!familiaLado[fam]) familiaLado[fam] = { improdutivo: 0, produtivo: 0 };
+      familiaLado[fam][lado] += n;
+    }));
+  };
+  if (op.motivosModo !== 'produtivo') somarFamilias(notaPorMotivoImprod, 'improdutivo');
+  if (op.motivosModo !== 'improdutivo') somarFamilias(notaPorMotivoProd, 'produtivo');
+  const semNota = (op.motivosModo === 'produtivo' ? 0 : semNotaImprod.n)
+                + (op.motivosModo === 'improdutivo' ? 0 : semNotaProd.n);
+
+  const motivosOrdenados = op.motivosVisao === 'motivo'
+    ? Object.entries(familiaTotal).sort((a, b) => b[1] - a[1]).slice(0, 12)
+    : Object.entries(fonteMotivos).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const maxMotivo = motivosOrdenados.length ? motivosOrdenados[0][1] : 1;
-  const ladoDe = (nome) => (motivoCount[nome] ? 'improdutivo' : (motivoCountProd[nome] ? 'produtivo' : ''));
+  const ladoDe = (nome) => {
+    if (op.motivosVisao === 'motivo') {
+      const l = familiaLado[nome] || { improdutivo: 0, produtivo: 0 };
+      return l.produtivo > l.improdutivo ? 'produtivo' : 'improdutivo';
+    }
+    return motivoCount[nome] ? 'improdutivo' : (motivoCountProd[nome] ? 'produtivo' : '');
+  };
+  // Na visão por motivo a "quebra" é o caminho inverso: abre a família e
+  // mostra os textos crus que ela juntou, pra dar pra conferir o que foi
+  // agrupado sem precisar abrir o código.
+  const detalheDe = (nome) => op.motivosVisao === 'motivo'
+    ? Object.entries(familiaDetalhe[nome] || {}).sort((a, b) => b[1] - a[1]).filter(([t]) => t !== nome)
+    : Object.entries(notasDe(nome)).sort((a, b) => b[1] - a[1]);
   opUltimosMotivos = motivosOrdenados.map(([nome, qtd]) => ({
-    nome, qtd, lado: ladoDe(nome),
-    notas: Object.entries(notasDe(nome)).sort((a, b) => b[1] - a[1]),
+    nome, qtd, lado: ladoDe(nome), notas: detalheDe(nome),
   }));
 
   opRenderChipsMotivos();
   const tituloEl = document.getElementById('op-motivos-titulo');
   const subEl = document.getElementById('op-motivos-sub');
-  if (tituloEl) tituloEl.textContent = op.motivosModo === 'produtivo' ? 'Top retornos de produtivo'
+  if (tituloEl) tituloEl.textContent = op.motivosVisao === 'motivo' ? 'Top motivos'
+                                     : op.motivosModo === 'produtivo' ? 'Top retornos de produtivo'
                                      : op.motivosModo === 'todos' ? 'Top retornos'
                                      : 'Top retornos de improdutivo';
-  if (subEl) subEl.textContent = op.motivosModo === 'produtivo'
+  if (subEl && op.motivosVisao === 'motivo') subEl.textContent =
+    'O motivo somado entre todos os retornos · clique pra filtrar, na seta pra ver o que juntou';
+  else if (subEl) subEl.textContent = op.motivosModo === 'produtivo'
     ? 'Com que resultado o serviço foi fechado · clique numa barra pra filtrar'
     : op.motivosModo === 'todos'
       ? 'Verde fechou, vermelho voltou · clique numa barra pra filtrar'
@@ -5206,18 +5285,19 @@ function opRenderResumo(dados) {
   const vazioMsg = op.motivosModo === 'produtivo' ? 'Sem produtivas no filtro'
                  : op.motivosModo === 'todos' ? 'Sem retornos no filtro'
                  : 'Sem improdutivas no filtro';
+  const porMotivo = op.motivosVisao === 'motivo';
   document.getElementById('op-motivos-chart').innerHTML = motivosOrdenados.map(([nome, qtd]) => {
-    const ativo = op.motivoFiltro === nome;
+    const ativo = porMotivo ? op.notaFiltro === nome : op.motivoFiltro === nome;
     const cor = ladoDe(nome) === 'produtivo' ? 'var(--green)' : 'var(--red)';
-    const notas = Object.entries(notasDe(nome)).sort((a, b) => b[1] - a[1]);
+    const notas = detalheDe(nome);
     const aberto = op.motivosAbertos.has(nome);
     // Só 19% das linhas trazem Nota Codificada -- a seta aparece apenas em quem
     // tem o que abrir, em vez de prometer detalhe e entregar nada. Os retornos
     // numéricos de Corte/Religação (0021, 0002...) vêm sempre com a nota vazia.
     const seta = notas.length
-      ? `<span class="op-caret" onclick="event.stopPropagation();opToggleMotivo('${opEscJs(nome)}')" title="${aberto ? 'Fechar' : 'Abrir'} a quebra por Nota Codificada">${aberto ? '▾' : '▸'}</span>`
+      ? `<span class="op-caret" onclick="event.stopPropagation();opToggleMotivo('${opEscJs(nome)}')" title="${aberto ? 'Fechar' : 'Abrir'} ${porMotivo ? 'o que esta família juntou' : 'a quebra por Nota Codificada'}">${aberto ? '▾' : '▸'}</span>`
       : '<span class="op-caret"></span>';
-    let html = `<div class="op-row2" onclick="opFiltrarMotivo('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}">${seta}<div class="op-lbl" title="${nome}" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxMotivo * 100)}%;background:${cor};"></div></div><div class="op-val">${qtd.toLocaleString('pt-BR')}</div></div>`;
+    let html = `<div class="op-row2" onclick="${porMotivo ? 'opFiltrarNota' : 'opFiltrarMotivo'}('${opEscJs(nome)}')" style="cursor:pointer;${ativo ? 'background:var(--gray-100);border-radius:6px;' : ''}">${seta}<div class="op-lbl" title="${nome}" style="${ativo ? 'font-weight:700;color:var(--text);' : ''}">${nome}</div><div class="op-track"><div class="op-fill" style="width:${(qtd / maxMotivo * 100)}%;background:${cor};"></div></div><div class="op-val">${qtd.toLocaleString('pt-BR')}</div></div>`;
     if (aberto && notas.length) {
       // Barra proporcional ao PRÓPRIO retorno, não ao maior do painel: a
       // pergunta aqui é "dentro desses 143, quanto é cada coisa".
@@ -5225,6 +5305,14 @@ function opRenderResumo(dados) {
     }
     return html;
   }).join('') || `<div style="color:var(--gray-400);font-size:12px;">${vazioMsg}</div>`;
+
+  // O eOrder só preenche a Nota Codificada em parte das famílias de serviço --
+  // os retornos numéricos de Corte/Religação vêm sempre vazios. Mostrar esse
+  // resto é o que faz as barras fecharem com o total do painel.
+  if (porMotivo && semNota) {
+    document.getElementById('op-motivos-chart').innerHTML +=
+      `<div class="op-row2" style="opacity:.6;" title="O eOrder não preencheu a Nota Codificada nesses retornos"><span class="op-caret"></span><div class="op-lbl">sem motivo no eOrder</div><div class="op-track"></div><div class="op-val">${semNota.toLocaleString('pt-BR')}</div></div>`;
+  }
 }
 
 function opToggleMotivo(nome) {
@@ -5236,10 +5324,31 @@ function opToggleMotivo(nome) {
 function opRenderChipsMotivos() {
   const el = document.getElementById('op-chips-motivos');
   if (!el) return;
-  el.innerHTML = [['Improdutivo', 'improdutivo'], ['Produtivo', 'produtivo'], ['Todos', 'todos']].map(([label, v]) => {
+  const lados = [['Improdutivo', 'improdutivo'], ['Produtivo', 'produtivo'], ['Todos', 'todos']].map(([label, v]) => {
     const active = op.motivosModo === v;
     return `<div class="pg-tipo-btn ${active ? 'active' : ''}" onclick="opSetMotivosModo('${v}')">${label}</div>`;
   }).join('');
+  const visoes = [['Por retorno', 'retorno'], ['Por motivo', 'motivo']].map(([label, v]) => {
+    const active = op.motivosVisao === v;
+    return `<div class="pg-tipo-btn ${active ? 'active' : ''}" onclick="opSetMotivosVisao('${v}')" title="${v === 'motivo' ? 'Só os submotivos, somados entre todos os retornos' : 'Agrupado pelo código de Resultado'}">${label}</div>`;
+  }).join('');
+  el.innerHTML = `<div style="display:flex;gap:4px;">${lados}</div><div style="width:1px;background:var(--gray-200);margin:2px 4px;"></div><div style="display:flex;gap:4px;">${visoes}</div>`;
+}
+function opSetMotivosVisao(v) {
+  if (op.motivosVisao === v) return;
+  op.motivosVisao = v;
+  // As duas visões têm nomes de linha diferentes, então filtro e linha aberta
+  // não sobrevivem à troca -- ficariam presos num nome que não existe mais.
+  op.motivoFiltro = '';
+  op.notaFiltro = '';
+  op.motivosAbertos.clear();
+  opRenderAll();
+}
+function opFiltrarNota(nome) {
+  op.notaFiltro = (op.notaFiltro === nome) ? '' : nome;
+  op.motivoFiltro = '';
+  op.causaRaizFiltro = '';
+  opRenderAll();
 }
 // Trocar de lado solta o retorno que estava marcado: ele some da lista nova,
 // e o filtro ficaria preso num nome que ninguém mais vê pra desmarcar.
@@ -5247,17 +5356,20 @@ function opSetMotivosModo(v) {
   if (op.motivosModo === v) return;
   op.motivosModo = v;
   op.motivoFiltro = '';
+  op.notaFiltro = '';
   opRenderAll();
 }
 
 function opFiltrarCausaRaiz(nome) {
   op.causaRaizFiltro = (op.causaRaizFiltro === nome) ? '' : nome;
   op.motivoFiltro = '';
+  op.notaFiltro = '';
   opRenderAll();
 }
 function opFiltrarMotivo(nome) {
   op.motivoFiltro = (op.motivoFiltro === nome) ? '' : nome;
   op.causaRaizFiltro = '';
+  op.notaFiltro = '';
   opRenderAll();
 }
 
@@ -5269,7 +5381,8 @@ function opCopiarCausaRaiz() {
   opCopiarTexto(linhas.join('\n'), 'btn-copiar-causaraiz');
 }
 function opCopiarMotivos() {
-  const linhas = ['Retorno\tNota Codificada\tLado\tQuantidade'];
+  const porMotivo = op.motivosVisao === 'motivo';
+  const linhas = [porMotivo ? 'Motivo\tTexto original\tLado\tQuantidade' : 'Retorno\tNota Codificada\tLado\tQuantidade'];
   opUltimosMotivos.forEach(l => {
     const lado = l.lado === 'produtivo' ? 'Produtivo' : 'Improdutivo';
     linhas.push(`${l.nome}\t\t${lado}\t${l.qtd}`);
