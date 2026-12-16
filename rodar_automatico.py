@@ -3,6 +3,9 @@ import logging
 import os
 import sys
 import threading
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta
 
 from eorder_execucao_bot import CENTRO_PADRAO, CENTROS_EXECUCAO, EOrderExecucaoBot
@@ -132,6 +135,41 @@ def centros_extras_de(cred):
     return bons
 
 
+def acesso_do_painel(cred, centro):
+    """Pergunta ao painel do WhatsApp qual o acesso do eOrder deste centro.
+
+    E la que a pessoa do centro digita o proprio login, na tela "acesso do
+    eOrder" -- ela nao precisa de ninguem pra editar arquivo na VPS.
+
+    A URL e o token saem da credencial, NAO do codigo: este repositorio e
+    publico, entao token em arquivo versionado aqui e token vazado.
+
+    Devolve None quando ninguem configurou (o 404, que e o caso comum) ou
+    quando o painel nao responde. Nos dois casos quem chama cai no arquivo
+    local: baixar a Execucao nao pode depender de outro sistema estar no ar.
+    """
+    p = cred.get("painel") or {}
+    url, token = p.get("url"), p.get("token")
+    if not url or not token:
+        return None
+    alvo = (url.rstrip("/") + "/acesso-eorder?completo=1"
+            + "&token=" + urllib.parse.quote(str(token))
+            + "&regiao=" + urllib.parse.quote(centro))
+    try:
+        with urllib.request.urlopen(alvo, timeout=20) as r:
+            d = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            log(f"⚠️  O painel recusou o pedido do acesso de {centro}: HTTP {e.code}")
+        return None
+    except Exception as e:
+        log(f"⚠️  Não consegui perguntar o acesso de {centro} ao painel: {e}")
+        return None
+    if d.get("usuario") and d.get("senha"):
+        return {"usuario": d["usuario"], "senha": d["senha"]}
+    return None
+
+
 def acesso_do_centro(cred, centro):
     """Qual login do eOrder usar pra baixar este centro.
 
@@ -259,13 +297,18 @@ def main():
         # Depois do Sul ter baixado E publicado. Cada centro em sessao
         # propria, um de cada vez.
         for centro in extras:
-            acesso = acesso_do_centro(cred, centro)
+            # O painel vem primeiro: e onde a propria pessoa do centro poe o
+            # acesso dela. O arquivo da VPS e a rede de seguranca.
+            acesso, de_onde = acesso_do_painel(cred, centro), "painel"
+            if not acesso:
+                acesso, de_onde = acesso_do_centro(cred, centro), "arquivo da VPS"
             if not acesso:
                 log(f"⚠️  Centro {centro} pulado: não há acesso do eOrder "
                     f"configurado pra ele (veja 'acesso_por_centro').")
                 continue
             quem = str(acesso.get("usuario", ""))
-            log(f"[{centro}] entrando no eOrder como {quem[:4]}***")
+            log(f"[{centro}] entrando no eOrder como {quem[:4]}*** "
+                f"(acesso veio do {de_onde})")
             baixar_centro_extra(centro, acesso, download_dir, data_str)
     finally:
         watchdog.cancel()
