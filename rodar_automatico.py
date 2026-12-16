@@ -132,6 +132,43 @@ def centros_extras_de(cred):
     return bons
 
 
+def acesso_do_centro(cred, centro):
+    """Qual login do eOrder usar pra baixar este centro.
+
+    Aceita duas formas dentro de `acesso_por_centro`:
+
+        "leste": {"usuario": "...", "senha": "..."}   <- o acesso da pessoa
+        "leste": "acesso2"                            <- aponta um ja existente
+
+    A primeira resolve o problema de raiz: cada conta do eOrder lista no
+    Centro Operativo SO os centros que ela pode ver -- foi por isso que a
+    primeira rodada do Leste falhou com o acesso1. Quem e do Leste entra com
+    o proprio acesso e o Leste aparece, sem depender de uma conta nossa ter
+    por acaso a permissao certa.
+
+    Sem nada configurado, cai no ACESSO_CENTROS_EXTRAS (hoje o acesso2, o
+    unico dos dois que enxerga os tres centros) -- entao ligar um centro
+    continua sendo uma linha so.
+
+    Devolve None quando nao ha acesso utilizavel, pra quem chama poder pular
+    aquele centro com um aviso em vez de estourar no meio da rodada.
+    """
+    escolha = (cred.get("acesso_por_centro") or {}).get(centro)
+    if isinstance(escolha, str):
+        # Apelido de um acesso que ja esta no arquivo.
+        escolha = cred.get(escolha.strip())
+    if not escolha:
+        apelido = cred.get("acesso_centros_extras") or ACESSO_CENTROS_EXTRAS
+        escolha = cred.get(apelido)
+    if not isinstance(escolha, dict):
+        return None
+    # Acesso pela metade nao serve: ia tentar logar e falhar la na frente,
+    # com uma mensagem do Selenium em vez de "falta a senha".
+    if not escolha.get("usuario") or not escolha.get("senha"):
+        return None
+    return escolha
+
+
 def baixar_centro_extra(centro, acesso, download_dir, data_str):
     """Baixa a Execucao de outro Centro Operativo, em sessao propria.
 
@@ -221,13 +258,15 @@ def main():
 
         # Depois do Sul ter baixado E publicado. Cada centro em sessao
         # propria, um de cada vez.
-        apelido = cred.get("acesso_centros_extras") or ACESSO_CENTROS_EXTRAS
-        acesso = cred.get(apelido)
-        if extras and not acesso:
-            log(f"⚠️  Centros extras pulados: não achei a credencial '{apelido}'.")
-        elif extras:
-            for centro in extras:
-                baixar_centro_extra(centro, acesso, download_dir, data_str)
+        for centro in extras:
+            acesso = acesso_do_centro(cred, centro)
+            if not acesso:
+                log(f"⚠️  Centro {centro} pulado: não há acesso do eOrder "
+                    f"configurado pra ele (veja 'acesso_por_centro').")
+                continue
+            quem = str(acesso.get("usuario", ""))
+            log(f"[{centro}] entrando no eOrder como {quem[:4]}***")
+            baixar_centro_extra(centro, acesso, download_dir, data_str)
     finally:
         watchdog.cancel()
 
