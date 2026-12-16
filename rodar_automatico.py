@@ -27,6 +27,15 @@ WATCHDOG_TIMEOUT_S = 25 * 60
 # meio -- e o log diria "passou de 25min" sem dizer que a culpa era disso.
 MINUTOS_POR_CENTRO_EXTRA = 8
 
+# Teto do watchdog, e ele existe por causa de uma conta que me passou batido:
+# com DOIS centros extras o limite virava 25 + 16 = 41min, mais do que os
+# 30min entre uma rodada e outra. Uma rodada travada sobreviveria ao proprio
+# horario da seguinte, e o `flock -n` do cron faria a seguinte ser PULADA --
+# perde-se o ciclo inteiro, com um Chrome preso de brinde. Morrer antes da
+# proxima batida e melhor: a seguinte comeca limpa. Rodada real com os dois
+# extras levou 18min30 (medido em 16/12/2026), entao sobra folga de verdade.
+TETO_WATCHDOG_S = 28 * 60
+
 # Quem baixa os centros extras, e NAO e o acesso1. Cada conta do eOrder lista
 # no Centro Operativo so os centros que ELA pode ver: em 15/12/2026 o acesso1
 # (o da Execucao) oferecia Sul, Enel - Perdas e Telemont - Sul, sem o Leste --
@@ -261,7 +270,9 @@ def main():
     extras = centros_extras_de(cred)
     if extras:
         log(f"Centros extras nesta rodada, depois do Sul: {', '.join(extras)}")
-    limite_watchdog = WATCHDOG_TIMEOUT_S + len(extras) * MINUTOS_POR_CENTRO_EXTRA * 60
+    limite_watchdog = min(
+        WATCHDOG_TIMEOUT_S + len(extras) * MINUTOS_POR_CENTRO_EXTRA * 60,
+        TETO_WATCHDOG_S)
     watchdog = threading.Timer(limite_watchdog, _watchdog_forcar_saida,
                                args=(limite_watchdog,))
     watchdog.daemon = True
