@@ -243,6 +243,118 @@
      o usuário salvo ("admin") na caixa de busca visível mais próxima. Aqui só escondemos os caracteres. */
   .campo-senha { -webkit-text-security: disc; }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="redesign">
+/* ===== REDESIGN painel eOrder — só CSS e ícones; nenhuma lógica foi alterada ===== */
+:root{
+  --ink:#0d1b2a; --ink-2:#16293f; --line:#e1e7f0; --bg:#f3f6fa; --muted:#556579;
+  --accent:#e8a020; --accent-hover:#f2b13a; --ring:#2563eb;
+  --gray-400:#66768c;
+  --font-head:'Fira Sans','Segoe UI',system-ui,sans-serif;
+  --font-body:'Fira Sans','Segoe UI',system-ui,sans-serif;
+  --font-mono:'Fira Code','Consolas',monospace;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-body)!important;background:var(--bg)!important;color:var(--ink);padding:72px 0 0 232px;font-size:14px;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ring)!important;outline-offset:2px!important}
+
+/* --- barra do topo: marca + status --- */
+#app-header{position:fixed!important;top:0;left:0;right:0;height:72px;padding:0 24px!important;background:var(--ink)!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.08)!important;z-index:40;gap:14px!important}
+#app-header .logo{width:38px!important;height:38px!important;border-radius:10px!important;font-family:var(--font-mono);font-size:15px!important;letter-spacing:-.5px}
+#app-header h1{font-size:16px!important;font-weight:600!important;line-height:1.25!important}
+#app-header p{font-size:11px!important;letter-spacing:.8px!important}
+#app-header > button{min-height:38px;border-radius:10px!important;transition:background .18s,border-color .18s}
+#app-header > button:hover{background:rgba(255,255,255,.07)!important;border-color:#5a6c84!important}
+#avisos-chip{min-height:38px;transition:background .18s}
+#avisos-chip:hover{background:rgba(255,255,255,.07)!important}
+
+/* --- menu lateral --- */
+.nav-tabs{position:fixed!important;top:72px;left:0;bottom:0;width:232px;flex-direction:column!important;padding:14px 12px!important;gap:2px!important;background:var(--ink)!important;border:0!important;z-index:30;overflow-y:auto}
+.nav-tabs > button{display:flex!important;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px!important;border:0!important;border-radius:10px;background:transparent;color:#a9b8cd!important;font:500 14px var(--font-body)!important;transition:background .18s,color .18s}
+.nav-tabs > button svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-tabs > button:hover{background:rgba(255,255,255,.07);color:#fff!important}
+.nav-tabs > button[style*="e8a020"],.nav-tabs > button[style*="232, 160, 32"]{background:rgba(232,160,32,.15);color:#f6b94a!important;font-weight:600!important;position:relative}
+.nav-tabs > button[style*="e8a020"]::before,.nav-tabs > button[style*="232, 160, 32"]::before{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+
+/* --- conteúdo --- */
+.tab-section{padding:28px 36px!important;max-width:1640px}
+
+/* --- filtros e botões --- */
+.pg-reg-btn,.pg-tipo-btn,.pg-multisel-btn,.com-subaba,.op-subtab{min-height:34px;font-family:var(--font-body)!important;transition:background .18s,border-color .18s,color .18s}
+.pg-tipo-btn{font-size:12px!important;padding:6px 14px!important}
+.pg-reg-btn:hover,.pg-tipo-btn:hover,.pg-multisel-btn:hover{border-color:var(--ink)!important}
+.pg-multisel-menu{border-radius:12px!important;box-shadow:0 12px 32px rgba(13,27,42,.16)!important}
+select,input[type=text]{min-height:34px}
+select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:none;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.tab-section span[style*="text-transform:uppercase"]{font-size:11.5px!important;letter-spacing:.8px!important}
+
+/* --- cartões e tabelas --- */
+.tab-section div[style*="border:0.5px solid var(--gray-200)"]{border:1px solid var(--line)!important;border-radius:14px!important}
+.op-panel,.op-hcard{border-radius:14px!important}
+.tab-section thead th{font-size:10.5px!important;letter-spacing:.7px!important}
+.tab-section tbody td{font-variant-numeric:tabular-nums}
+.op-table tbody tr,#pg-tabela tbody tr{transition:background .15s}
+#toast{border-radius:12px!important;font-size:14px!important}
+
+/* --- tablet/celular: barra de abas no topo --- */
+@media (max-width:860px){
+  body{padding:0}
+  #app-header{position:static!important;height:auto;padding:12px 16px!important;flex-wrap:wrap;row-gap:8px}
+  .nav-tabs{position:sticky!important;top:0;bottom:auto;width:auto;flex-direction:row!important;overflow-x:auto;overflow-y:hidden;padding:8px 10px!important}
+  .nav-tabs > button{width:auto;white-space:nowrap}
+  .nav-tabs > button[style*="e8a020"]::before,.nav-tabs > button[style*="232, 160, 32"]::before{display:none}
+  .tab-section{padding:16px 14px!important}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* --- telas médias (notebook): o menu vira uma faixa só de ícones, pra tabela caber --- */
+@media (min-width:861px) and (max-width:1279px){
+  body{padding-left:72px}
+  .nav-tabs{width:72px;padding:14px 10px!important;align-items:center}
+  .nav-tabs > button{font-size:0!important;justify-content:center;padding:13px 0!important;gap:0}
+  .nav-tabs > button svg{width:22px;height:22px}
+  .nav-tabs > button[style*="e8a020"]::before,.nav-tabs > button[style*="232, 160, 32"]::before{left:-10px}
+  .tab-section{padding:24px 24px!important}
+}
+
+/* --- computador (não é mais TV): conteúdo com largura limitada e centralizado,
+       pra tabela não espalhar as colunas por uma tela de 2000px --- */
+.tab-section{max-width:1240px!important;margin-left:auto!important;margin-right:auto!important;padding:24px 32px!important}
+
+/* --- escala tipográfica padrão (computador): nada abaixo de 12px; rótulos 12, apoio 13, texto/tabela 14, títulos 15+ --- */
+[style*="font-size:9px"],[style*="font-size: 9px"]{font-size:11.5px!important}
+[style*="font-size:9.5px"],[style*="font-size: 9.5px"]{font-size:11.5px!important}
+[style*="font-size:10px"],[style*="font-size: 10px"]{font-size:12px!important}
+[style*="font-size:10.5px"],[style*="font-size: 10.5px"]{font-size:12px!important}
+[style*="font-size:11px"],[style*="font-size: 11px"]{font-size:13px!important}
+[style*="font-size:11.5px"],[style*="font-size: 11.5px"]{font-size:13px!important}
+[style*="font-size:12px"],[style*="font-size: 12px"]{font-size:14px!important}
+[style*="font-size:12.5px"],[style*="font-size: 12.5px"]{font-size:14px!important}
+[style*="font-size:13px"],[style*="font-size: 13px"]{font-size:14px!important}
+.nav-tabs > button{font-size:14px}
+.op-panel h3{font-size:16px!important}
+.op-panel .op-sub{font-size:13px!important}
+.op-hcard .op-l{font-size:12px!important}
+.op-hcard .op-d{font-size:13.5px!important}
+.op-hcard .op-split div,.op-hcard.clientes .op-row span{font-size:14px!important}
+.op-tipos-table thead th,.op-table thead th{font-size:12px!important}
+.op-tipos-table tbody td,.op-table td{font-size:14px!important}
+.op-narrative{font-size:14.5px!important}
+.op-barlist .op-lbl,.op-barlist .op-val,.op-litem{font-size:13px!important}
+.op-barlist .op-lbl2,.op-barlist .op-val2,.op-smonth{font-size:12.5px!important}
+.op-sseg-label{font-size:11px!important}
+.op-cal-d{font-size:13px!important}.op-cal-mes{font-size:12px!important}.op-cal-wd{font-size:11.5px!important}
+.pg-multisel-btn{font-size:13.5px!important}
+.pg-multisel-menu label{font-size:14px!important}
+.pg-multisel-actions a{font-size:13px!important}
+.pg-tipo-btn,.pg-reg-btn{font-size:13px!important}
+.tab-section span[style*="text-transform:uppercase"]{font-size:12px!important}
+.tab-section thead th{font-size:12px!important}
+.tab-section tbody td{font-size:14px!important}
+.tab-section tbody td[style*="font-family:monospace"]{font-size:13.5px!important}
+</style>
 </head>
 <body>
 
@@ -269,37 +381,37 @@
 
 <!-- NAV TABS -->
 <div class="nav-tabs" style="display:flex;gap:0;background:#0d1b2a;border-bottom:1px solid #1b2e45;">
-  <button id="tab-painel" onclick="setTab('painel')"
+  <button title="Painel Gerencial" id="tab-painel" onclick="setTab('painel')"
     style="padding:10px 20px;border:none;border-bottom:3px solid #e8a020;background:transparent;color:#e8a020;font-size:13px;font-weight:700;cursor:pointer;">
-    📊 Painel Gerencial
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Painel Gerencial
   </button>
-  <button id="tab-execucao" onclick="setTab('execucao')"
+  <button title="Execução" id="tab-execucao" onclick="setTab('execucao')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    📈 Execução
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg> Execução
   </button>
-  <button id="tab-operacional" onclick="setTab('operacional')"
+  <button title="Painel Operacional" id="tab-operacional" onclick="setTab('operacional')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    🛠️ Painel Operacional
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg> Painel Operacional
   </button>
-  <button id="tab-comercial" onclick="setTab('comercial')"
+  <button title="Indicador Comercial" id="tab-comercial" onclick="setTab('comercial')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    🎯 Indicador Comercial
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg> Indicador Comercial
   </button>
-  <button id="tab-prazo" onclick="setTab('prazo')"
+  <button title="Cumprimento de Prazo" id="tab-prazo" onclick="setTab('prazo')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    ⏱️ Cumprimento de Prazo
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg> Cumprimento de Prazo
   </button>
-  <button id="tab-controle" onclick="setTab('controle')"
+  <button title="Controle no Prazo" id="tab-controle" onclick="setTab('controle')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    ✅ Controle no Prazo
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg> Controle no Prazo
   </button>
-  <button id="tab-plc" onclick="setTab('plc')"
+  <button title="Acréscimo de Carga" id="tab-plc" onclick="setTab('plc')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    📅 Acréscimo de Carga
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Acréscimo de Carga
   </button>
-  <button id="tab-equipes" onclick="setTab('equipes')"
+  <button title="Equipes" id="tab-equipes" onclick="setTab('equipes')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
-    👷 Equipes
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c1.8.8 3 2.6 3 5.6"/></svg> Equipes
   </button>
 </div>
 
