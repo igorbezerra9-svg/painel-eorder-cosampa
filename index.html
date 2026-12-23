@@ -9546,21 +9546,21 @@ function acCatDe(r) {
 }
 function acNomeCat(k) { const c = AC_CATS.find(x => x.k === k); return c ? c.nome : k; }
 
-// Ordem sem equipe não tem centro no código; usa o município, aprendido das ordens que JÁ têm equipe
-// (ex.: Crato e Barbalha -> Juazeiro). Só pesa quando se marca "Incluir programáveis / a reprogramar".
-function acMapaMunicipios(rows) {
-  const soma = {};
-  rows.forEach(r => {
-    const cs = sdjCsDoCodigo(r['Código Equipe']), m = acNorm(r['Município']);
-    if (cs && m) { (soma[m] = soma[m] || {})[cs] = (soma[m][cs] || 0) + 1; }
-  });
-  const mapa = {};
-  Object.keys(soma).forEach(m => { mapa[m] = Object.keys(soma[m]).sort((a, b) => soma[m][b] - soma[m][a])[0]; });
-  return mapa;
-}
-function acCentroDe(r, mapa) {
-  const cs = pgGetCS(r);
-  return cs !== 'Outros' ? cs : (mapa[acNorm(r['Município'])] || 'Outros');
+// O centro de serviço vem do MUNICÍPIO, não do código da equipe (lista do Igor, 23/12/2026): uma equipe de um centro
+// também atende município do vizinho, e a tabela tem que mostrar o município no centro dele. O que não está na lista
+// de Juazeiro nem na de Campos Sales é Milagres ("restante"). Município novo que apareça cai em Milagres por padrão;
+// AC_MUN_MILAGRES serve só pra avisar na tela quando isso acontecer (senão ele sumiria dentro de Milagres sem ninguém ver).
+const AC_MUN_CENTRO = {
+  'Juazeiro': ['JUAZEIRO DO NORTE', 'CRATO', 'CARIRIACU', 'GRANJEIRO', 'BARBALHA', 'JARDIM', 'FARIAS BRITO', 'SANTANA DO CARIRI', 'NOVA OLINDA', 'ALTANEIRA'],
+  'C. Sales': ['CAMPOS SALES', 'SALITRE', 'ARARIPE', 'POTENGI', 'ASSARE', 'AIUABA', 'ANTONINA DO NORTE', 'TARRAFAS', 'SABOEIRO'],
+};
+const AC_MUN_MILAGRES = ['MILAGRES', 'BREJO SANTO', 'MAURITI', 'MISSAO VELHA', 'PENAFORTE', 'AURORA', 'PORTEIRAS', 'ABAIARA', 'BARRO', 'JATI'];
+// O eOrder manda o nome sem acento; na tela vai com a grafia certa.
+const AC_ACENTOS = { 'CARIRIACU': 'Caririaçu', 'ASSARE': 'Assaré', 'MISSAO VELHA': 'Missão Velha' };
+function acCentroDe(r) {
+  const m = acNorm(r['Município']);
+  for (const c of Object.keys(AC_MUN_CENTRO)) if (AC_MUN_CENTRO[c].includes(m)) return c;
+  return 'Milagres';
 }
 
 function acCalcular() {
@@ -9572,7 +9572,7 @@ function acCalcular() {
   // posição 0 = vencidas (antes da janela) · 1..n = os dias · n+1 = depois da janela
   const cel = () => ({ v: new Array(n + 2).fill(0), total: 0 });
   const soma = (c, col) => { c.v[col]++; c.total++; };
-  const mapa = acMapaMunicipios(ac.tdc);
+  const munNovos = new Set();   // município que não está em nenhuma lista e caiu em Milagres por padrão
   const topo = {};      // categoria -> { cel, cods: { cod -> { cod, desc, reg, cel } } }
   const arvore = {};    // centro -> { centro, nome, cel, muns: { chave -> { chave, nome, cel, cats } } }
   const opcoes = {};    // remessas WIN (pro filtro), antes de aplicar o próprio filtro de WIN
@@ -9587,7 +9587,8 @@ function acCalcular() {
     const cat = acCatDe(r);
     if (ac.perdas === 'sem' && cat === 'PERDAS') return;
     if (ac.perdas === 'so' && cat !== 'PERDAS') return;
-    const centro = acCentroDe(r, mapa);
+    const centro = acCentroDe(r);
+    if (centro === 'Milagres' && !AC_MUN_MILAGRES.includes(acNorm(r['Município']))) munNovos.add(String(r['Município'] || '(sem município)').trim());
     if (ac.cs && centro !== ac.cs) return;
     const cod = opCodigoServico(r);
     const winOk = !ac.wins.length || ac.wins.includes(cod);
@@ -9610,7 +9611,7 @@ function acCalcular() {
 
     const c = arvore[centro] || (arvore[centro] = { centro, nome: acNomeCentro(centro), cel: cel(), muns: {} });
     soma(c.cel, col);
-    const m = c.muns[munChave] || (c.muns[munChave] = { chave: munChave, nome: munNome, cel: cel(), cats: {} });
+    const m = c.muns[munChave] || (c.muns[munChave] = { chave: munChave, nome: AC_ACENTOS[munChave] || munNome, cel: cel(), cats: {} });
     soma(m.cel, col);
     soma(m.cats[cat] || (m.cats[cat] = cel()), col);
 
@@ -9623,7 +9624,7 @@ function acCalcular() {
   const ordemCentro = id => { const i = AC_CENTROS.findIndex(x => x.id === id); return i < 0 ? 99 : i; };
   const lista = Object.values(arvore).sort((a, b) => ordemCentro(a.centro) - ordemCentro(b.centro));
   lista.forEach(c => { c.munList = Object.values(c.muns).sort((a, b) => b.cel.total - a.cel.total || a.nome.localeCompare(b.nome)); });
-  return { ini, fim, hoje, dias, n, topo, arvore: lista, opcoes, itens, geral, progFora };
+  return { ini, fim, hoje, dias, n, topo, arvore: lista, opcoes, itens, geral, progFora, munNovos: [...munNovos].sort() };
 }
 
 function acRender() {
@@ -9756,9 +9757,13 @@ function acRender() {
   acEl('ac-tab-baixo').style.minWidth = larg;
 
   const caixa = (cor, fundo, borda, txt) => '<div style="font-size:11.5px;color:' + cor + ';background:' + fundo + ';border:1px solid ' + borda + ';border-radius:8px;padding:6px 10px;margin-top:6px;">' + txt + '</div>';
-  acEl('ac-aviso').innerHTML = res.progFora
-    ? caixa('#8a6d1a', '#fdf6e3', '#f0e0b0', 'ℹ️ ' + res.progFora + ' ordem(ns) em "programáveis/a reprogramar" ficam fora da conta (igual ao Painel Gerencial) — marque "Incluir" pra ver.')
-    : '';
+  acEl('ac-aviso').innerHTML =
+    (res.progFora
+      ? caixa('#8a6d1a', '#fdf6e3', '#f0e0b0', 'ℹ️ ' + res.progFora + ' ordem(ns) em "programáveis/a reprogramar" ficam fora da conta (igual ao Painel Gerencial) — marque "Incluir" pra ver.')
+      : '') +
+    (res.munNovos.length
+      ? caixa('#8a2a1a', '#fdecea', '#f0b8ae', '⚠️ Município fora da lista de centros, contado em Milagres por padrão: <b>' + acEsc(res.munNovos.join(', ')) + '</b>. Avise para eu colocar no centro certo.')
+      : '');
 }
 
 // Lista de OS do número clicado: reaproveita a janela do Painel Gerencial (mesma busca, mesma cópia).
