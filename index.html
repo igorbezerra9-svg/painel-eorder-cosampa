@@ -225,6 +225,63 @@
   .op-eqcode { font-family:var(--font-mono); font-weight:700; color:#1565c0; }
   .op-badge { display:inline-block; padding:2px 9px; border-radius:12px; font-size:10.5px; font-weight:700; }
   .op-badge.op-rec { background:var(--red-soft); color:var(--red); }
+  /* Acompanhamento de Prazos: calendário (tipo de serviço) + centro de serviço > município > tipo */
+  .ac-filtros { display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; }
+  .ac-fg { display:flex; align-items:center; gap:6px; }
+  .ac-fl { font-size:11px; color:var(--gray-400); font-weight:700; text-transform:uppercase; letter-spacing:1px; }
+  .ac-data-in { padding:4px 8px; border:1.5px solid var(--gray-200); border-radius:8px; font-size:12px; font-family:inherit; color:var(--text); background:var(--white); }
+  .ac-botoes { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .ac-copiar { background:transparent; border:1px solid var(--gray-200); color:var(--gray-700); border-radius:8px; padding:6px 12px; font-size:11.5px; cursor:pointer; white-space:nowrap; }
+  .ac-copiar:hover { background:var(--gray-100); }
+  .ac-table { table-layout:fixed; }   /* colunas dos dias na mesma posição nos dois blocos */
+  .ac-table thead th:first-child { width:380px; }
+  .ac-table thead th { cursor:default; text-align:center; padding:8px 6px; }
+  .ac-table thead th:first-child { text-align:left; padding-left:12px; }
+  .ac-table thead th .ac-data { display:block; font-size:12.5px; color:var(--text); letter-spacing:0; margin-top:1px; }
+  .ac-table thead th .ac-sub { display:block; font-size:9.5px; font-weight:600; letter-spacing:0; text-transform:none; margin-top:1px; opacity:.85; }
+  .ac-table thead th.ac-th-venc { background:#fdecea; color:#c0392b; }
+  .ac-table thead th.ac-th-venc .ac-data { color:#c0392b; }
+  .ac-table thead th.ac-th-hoje { background:#fff3d6; color:#8a5a00; }
+  .ac-table thead th.ac-th-hoje .ac-data { color:#8a5a00; }
+  .ac-table thead th.ac-th-dep { background:var(--gray-100); }
+  .ac-table tbody tr { cursor:default; }
+  .ac-table tbody td { padding:8px 6px; }
+  .ac-table td.ac-c { text-align:center; font-size:13px; font-family:var(--font-mono); }
+  .ac-table td.ac-zero { color:#c3ccda; }
+  .ac-table td.ac-venc { color:#c0392b; font-weight:700; background:#fffafa; }
+  .ac-table td.ac-venc.ac-zero { color:#e3b5ae; font-weight:400; }   /* zero numa coluna vermelha não é valor: não pode gritar */
+  .ac-table tbody td:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ac-table td.ac-hoje { background:#fffaf0; font-weight:700; }
+  .ac-table td.ac-tot { font-weight:700; border-left:2px solid var(--gray-200); background:var(--gray-100); }
+  .ac-table td.ac-click { cursor:pointer; }
+  .ac-table td.ac-click:hover { background:#e3edfb !important; text-decoration:underline; text-underline-offset:3px; }
+  .ac-table tr.ac-pai { cursor:pointer; }
+  .ac-table tr.ac-pai > td:first-child { font-weight:600; padding-left:12px; }
+  .ac-table tr.ac-sem-abrir { cursor:default; }
+  .ac-table tr.ac-sem-abrir > td:first-child { color:var(--gray-400); }
+  .ac-table tr.ac-filho, .ac-table tr.ac-filho:hover { background:#fafbfd; }
+  .ac-table tr.ac-filho > td { font-size:12px; }
+  .ac-table tr.ac-filho > td:first-child { padding-left:44px; color:var(--gray-700); }
+  .ac-table tr.ac-n2, .ac-table tr.ac-n2:hover { background:#fcfdff; }
+  .ac-table tr.ac-n2 > td:first-child { padding-left:34px; font-size:11.5px; font-weight:600; color:var(--gray-700); text-transform:uppercase; letter-spacing:.2px; }
+  .ac-table tr.ac-n2 > td.ac-c { font-size:12.5px; }
+  .ac-table tr.ac-n3 > td:first-child { padding-left:76px; text-transform:none; letter-spacing:0; font-weight:500; }
+  .ac-table tr.ac-total, .ac-table tr.ac-total:hover { background:var(--navy); }
+  .ac-table tr.ac-total > td { color:#fff; font-weight:700; }
+  .ac-table tr.ac-total td.ac-zero { color:#6f84a3; }
+  .ac-table tr.ac-total td.ac-venc { color:#ffb4a8; background:transparent; }
+  .ac-table tr.ac-total td.ac-venc.ac-zero { color:#6f84a3; font-weight:400; }
+  .ac-table tr.ac-total td.ac-hoje { background:#1b2e45; }
+  .ac-table tr.ac-total td.ac-tot { background:#0a1624; border-left-color:#33495f; }
+  .ac-table tr.ac-total td.ac-click:hover { background:#27405e !important; }
+  .ac-mais { display:inline-block; width:20px; height:20px; border:1px solid var(--gray-200); border-radius:5px; background:var(--white); color:var(--gray-700); font-size:14px; line-height:17px; font-weight:700; text-align:center; margin-right:9px; vertical-align:middle; }
+  .ac-table tr.ac-n2 .ac-mais { width:17px; height:17px; font-size:12px; line-height:14px; margin-right:7px; }
+  .ac-mais.ac-off { border-color:transparent; background:transparent; color:transparent; }
+  .ac-cod { font-family:var(--font-mono); font-weight:700; color:#1565c0; margin-right:7px; }
+  .ac-pill { display:inline-block; margin-left:8px; padding:1px 7px; border-radius:10px; font-size:9.5px; font-weight:700; letter-spacing:.3px; vertical-align:1px; }
+  .ac-pill.reg { background:#e8f0fe; color:#1565c0; }
+  .ac-pill.nreg { background:var(--gray-100); color:var(--gray-700); }
+  .ac-win-grupo { font-size:10px; color:var(--gray-400); font-weight:700; text-transform:uppercase; padding:6px 8px 2px; }
   .tab-section { padding: 24px 40px; }
   .nav-tabs { padding: 0 32px; }
   /* Celular: os 40px+20px de padding empilhados (seção + .op-panel) do
@@ -400,6 +457,10 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
   <button title="Cumprimento de Prazo" id="tab-prazo" onclick="setTab('prazo')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg> Cumprimento de Prazo
+  </button>
+  <button title="Acompanhamento de Prazos" id="tab-acomp" onclick="setTab('acomp')"
+    style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg> Acompanhamento de Prazos
   </button>
   <button title="Controle no Prazo" id="tab-controle" onclick="setTab('controle')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
@@ -1418,6 +1479,111 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
       </div>
       <div id="pz-lista-mais" style="text-align:center;padding:10px;"></div>
     </div>
+  </div>
+
+</div>
+
+<!-- ══ ACOMPANHAMENTO DE PRAZOS: o que ainda está aberto, por dia de vencimento ══ -->
+<div id="acomp-section" class="tab-section" style="display:none;width:100%;box-sizing:border-box;">
+
+  <div class="op-panel">
+    <h3>Acompanhamento de Prazos</h3>
+    <div class="op-sub">Ordens ainda abertas, pelo dia em que o prazo vence. Clique num número para ver as OS.</div>
+    <div class="ac-filtros">
+      <div class="ac-fg">
+        <span class="ac-fl">Tipo:</span>
+        <button class="pg-tipo-btn" id="ac-t-" onclick="acSetTipo('')">Todas</button>
+        <button class="pg-tipo-btn" id="ac-t-REG" onclick="acSetTipo('REG')">Reguladas</button>
+        <button class="pg-tipo-btn" id="ac-t-NREG" onclick="acSetTipo('NREG')">Não reguladas</button>
+      </div>
+      <div class="ac-fg">
+        <span class="ac-fl">Perdas:</span>
+        <button class="pg-tipo-btn" id="ac-p-com" onclick="acSetPerdas('com')">Com perdas</button>
+        <button class="pg-tipo-btn" id="ac-p-so" onclick="acSetPerdas('so')">Só perdas</button>
+        <button class="pg-tipo-btn" id="ac-p-sem" onclick="acSetPerdas('sem')">Sem perdas</button>
+      </div>
+      <div class="ac-fg">
+        <span class="ac-fl">C. Serviço:</span>
+        <button class="pg-tipo-btn" id="ac-cs-todos" onclick="acSetCs('')">Todos</button>
+        <button class="pg-tipo-btn" id="ac-cs-jz" onclick="acSetCs('Juazeiro')">Juazeiro</button>
+        <button class="pg-tipo-btn" id="ac-cs-ml" onclick="acSetCs('Milagres')">Milagres</button>
+        <button class="pg-tipo-btn" id="ac-cs-cp" onclick="acSetCs('C. Sales')">C. Sales</button>
+      </div>
+    </div>
+    <div class="ac-filtros" style="margin-top:10px;">
+      <div class="ac-fg">
+        <span class="ac-fl">Datas:</span>
+        <button class="pg-tipo-btn" id="ac-j-sete" onclick="acPreset('sete')">Hoje + 7 dias</button>
+        <button class="pg-tipo-btn" id="ac-j-semana" onclick="acPreset('semana')">Esta semana</button>
+        <button class="pg-tipo-btn" id="ac-j-quinze" onclick="acPreset('quinze')">Hoje + 15 dias</button>
+        <span style="font-size:12px;color:var(--gray-400);margin-left:4px;">de</span>
+        <input type="date" id="ac-d-ini" class="ac-data-in" onchange="acSetDatas()">
+        <span style="font-size:12px;color:var(--gray-400);">até</span>
+        <input type="date" id="ac-d-fim" class="ac-data-in" onchange="acSetDatas()">
+      </div>
+      <div class="ac-fg">
+        <span class="ac-fl">Remessa WIN:</span>
+        <div class="pg-multisel" id="ac-win-wrap">
+          <button type="button" class="pg-multisel-btn" id="ac-win-btn" onclick="acToggleWinMenu(event)" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Todas</button>
+          <div class="pg-multisel-menu" id="ac-win-menu" style="display:none;min-width:310px;">
+            <div id="ac-win-opcoes" style="max-height:300px;overflow-y:auto;"></div>
+            <div class="pg-multisel-actions"><a onclick="acWinLimpar()">Limpar</a></div>
+          </div>
+        </div>
+      </div>
+      <label class="ac-fg" style="font-size:12px;color:var(--gray-700);cursor:pointer;" title="O Painel Gerencial não conta essas ordens em Estouradas/No Prazo (é backlog sem equipe). Marque pra incluir.">
+        <input type="checkbox" id="ac-incluir-prog" onchange="acToggleIncluirProg(this.checked)"> Incluir programáveis / a reprogramar
+      </label>
+    </div>
+    <div id="ac-aviso" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="ac-loading" style="display:none;text-align:center;padding:40px;color:var(--gray-400);font-size:13px;">⏳ Carregando ordens...</div>
+
+  <div id="ac-conteudo" style="display:none;">
+
+    <!-- Bloco 1: o calendário, por tipo de serviço -->
+    <div class="op-panel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h3 id="ac-titulo">Prazos</h3>
+          <div class="op-sub">Por tipo de serviço. Clique na linha para ver as remessas WIN; clique num número para ver as OS.</div>
+        </div>
+        <div class="ac-botoes">
+          <button onclick="acRecolher('cima')" class="ac-copiar">⊟ Recolher</button>
+          <button onclick="acExpandir('cima')" class="ac-copiar">⊞ Expandir</button>
+          <button onclick="acCopiar('cima')" id="btn-ac-copiar-cima" class="ac-copiar">📋 Copiar</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="op-table ac-table" id="ac-tab-cima">
+          <thead id="ac-cab-cima"></thead>
+          <tbody id="ac-corpo-cima"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bloco 2: a mesma conta aberta por centro de serviço > município > tipo de serviço -->
+    <div class="op-panel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h3 id="ac-titulo-baixo">Por centro de serviço e município</h3>
+          <div class="op-sub">Clique na linha para abrir o nível de baixo (centro → município → tipo de serviço); clique num número para ver as OS.</div>
+        </div>
+        <div class="ac-botoes">
+          <button onclick="acRecolher('baixo')" class="ac-copiar">⊟ Recolher</button>
+          <button onclick="acExpandir('baixo')" class="ac-copiar">⊞ Expandir</button>
+          <button onclick="acCopiar('baixo')" id="btn-ac-copiar-baixo" class="ac-copiar">📋 Copiar</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="op-table ac-table" id="ac-tab-baixo">
+          <thead id="ac-cab-baixo"></thead>
+          <tbody id="ac-corpo-baixo"></tbody>
+        </table>
+      </div>
+    </div>
+
   </div>
 
 </div>
@@ -2563,10 +2729,11 @@ function setTab(tab) {
   document.getElementById('operacional-section').style.display = tab === 'operacional' ? 'block' : 'none';
   document.getElementById('comercial-section').style.display = tab === 'comercial' ? 'block' : 'none';
   document.getElementById('prazo-section').style.display = tab === 'prazo' ? 'block' : 'none';
+  document.getElementById('acomp-section').style.display = tab === 'acomp' ? 'block' : 'none';
   document.getElementById('plc-section').style.display = tab === 'plc' ? 'block' : 'none';
   document.getElementById('controle-section').style.display = tab === 'controle' ? 'block' : 'none';
   document.getElementById('equipes-section').style.display = tab === 'equipes' ? 'block' : 'none';
-  ['painel','execucao','operacional','comercial','prazo','controle','plc','equipes'].forEach(t => {
+  ['painel','execucao','operacional','comercial','prazo','acomp','controle','plc','equipes'].forEach(t => {
     const on = t === tab;
     const btn = document.getElementById('tab-' + t);
     btn.style.color = on ? '#e8a020' : '#8097b8';
@@ -2578,6 +2745,7 @@ function setTab(tab) {
   if (tab === 'operacional') opCarregar();
   if (tab === 'comercial') comercialCarregar();
   if (tab === 'prazo') prazoCarregar();
+  if (tab === 'acomp') acompCarregar();
   if (tab === 'plc') { plcCarregar(); sdjCarregar(); }
   if (tab === 'controle') controleCarregar();
   if (tab === 'equipes') eqsupRenderAba();
@@ -3318,7 +3486,8 @@ async function atualizarIndicadorTopo() {
   // sendo exibido (ex: Execução atualizou primeiro, mas você está olhando
   // o Painel Gerencial, que ainda não tinha atualizado).
   const painelVisivel = document.getElementById('painel-section').style.display !== 'none';
-  const regiaoAtual = painelVisivel ? pgRegiao : 'Execucao';
+  const acompVisivel = document.getElementById('acomp-section').style.display !== 'none';   // essa aba lê o TdC (região Sul)
+  const regiaoAtual = painelVisivel ? pgRegiao : acompVisivel ? 'Sul' : 'Execucao';
   try {
     pintarIndicadorTopo(await buscarCarimbo(regiaoAtual));
   } catch(e) {
@@ -9321,6 +9490,409 @@ function pzCopiar(qual) {
   }).catch(() => showToast('Não foi possível copiar', 3000));
 }
 
+// ══ ACOMPANHAMENTO DE PRAZOS ══
+// Ordens AINDA ABERTAS (TdC ao vivo, região Sul) contadas pelo dia em que o prazo vence. As colunas seguem o painel de
+// referência: VENCIDAS (tudo que o prazo é anterior ao início da janela) | cada dia da janela | DEPOIS (depois do fim da janela) | Total.
+// A janela de datas é escolhida pelos botões ou pelo calendário (padrão: hoje + 7 dias).
+// Dois blocos que usam as mesmas colunas:
+//   1) por tipo de serviço (Alteração de Ligação, Ligação Nova, Religação, Verificação Comercial e, quando houver, Corte/Perdas);
+//      a linha abre nas remessas WIN que a compõem.
+//   2) centro de serviço > município > tipo de serviço (cada nível abre o de baixo).
+// Clicar num número abre a lista de OS (mesma janela do Painel Gerencial). O que já foi baixado não entra: isso é a aba Cumprimento de Prazo.
+// Mesma base do Painel Gerencial: "programáveis" e "a reprogramar" ficam de fora (backlog sem equipe), a menos que se marque "Incluir".
+const AC_DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];   // na ordem do Date.getDay()
+const AC_CENTROS = [
+  { id: 'Juazeiro', nome: 'Juazeiro' },
+  { id: 'C. Sales', nome: 'Campos Sales' },
+  { id: 'Milagres', nome: 'Milagres' },
+];
+// Família do eOrder (familiaOrdem) -> linha da tela. Os 4 primeiros são os da tabela da Enel e aparecem sempre.
+const AC_CATS = [
+  { k: 'NC_ALT', nome: 'Alteração de Ligação', fixa: true },
+  { k: 'NC_LN', nome: 'Ligação Nova', fixa: true },
+  { k: 'RELIG', nome: 'Religação', fixa: true },
+  { k: 'NC_VER', nome: 'Verificação Comercial', fixa: true },
+  { k: 'CORTE', nome: 'Corte' },
+  { k: 'PERDAS', nome: 'Perdas' },
+  { k: 'OUTROS', nome: 'Outros' },
+];
+const AC_MAX_DIAS = 31;
+const ac = {
+  tipo: '', perdas: 'com', cs: '', wins: [], incluirProg: true,   // abre marcado (decisão do Igor, 23/12/2026)
+  ini: null, fim: null,                       // janela de datas (null = padrão: hoje até hoje + 7)
+  abertosCat: new Set(), abertosLin: new Set(), chavesLin: [], specs: [], ultimo: null,
+  tdc: [], carimbo: null, carregando: false, tsv: { cima: '', baixo: '' },
+};
+
+function acEl(id) { return document.getElementById(id); }
+function acEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function acNorm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim(); }
+function acTitulo(s) {
+  const miudas = ['de', 'da', 'do', 'das', 'dos', 'na', 'no', 'em', 'e', 'para', 'com', 'sem'];
+  return String(s || '').toLowerCase().split(' ').map((p, i) => (i && miudas.includes(p)) ? p : p.replace(/(^|[\-\/(])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase())).join(' ');
+}
+function acHojeData() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function acYmd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function acSegunda(d) { return pzSomaDias(d, -((d.getDay() + 6) % 7)); }
+function acJanela() {
+  const hoje = acHojeData();
+  return { hoje, ini: ac.ini || hoje, fim: ac.fim || pzSomaDias(hoje, 7) };
+}
+function acNomeCentro(id) { const c = AC_CENTROS.find(x => x.id === id); return c ? c.nome : id; }
+function acCatDe(r) {
+  const f = familiaOrdem(r);
+  const k = f === 'NC_OUT' ? 'NC_LN' : f;   // "Ligação Nova" genérica entra junto com a Ligação Nova
+  return AC_CATS.some(c => c.k === k) ? k : 'OUTROS';
+}
+function acNomeCat(k) { const c = AC_CATS.find(x => x.k === k); return c ? c.nome : k; }
+
+// Ordem sem equipe não tem centro no código; usa o município, aprendido das ordens que JÁ têm equipe
+// (ex.: Crato e Barbalha -> Juazeiro). Só pesa quando se marca "Incluir programáveis / a reprogramar".
+function acMapaMunicipios(rows) {
+  const soma = {};
+  rows.forEach(r => {
+    const cs = sdjCsDoCodigo(r['Código Equipe']), m = acNorm(r['Município']);
+    if (cs && m) { (soma[m] = soma[m] || {})[cs] = (soma[m][cs] || 0) + 1; }
+  });
+  const mapa = {};
+  Object.keys(soma).forEach(m => { mapa[m] = Object.keys(soma[m]).sort((a, b) => soma[m][b] - soma[m][a])[0]; });
+  return mapa;
+}
+function acCentroDe(r, mapa) {
+  const cs = pgGetCS(r);
+  return cs !== 'Outros' ? cs : (mapa[acNorm(r['Município'])] || 'Outros');
+}
+
+function acCalcular() {
+  const { ini, fim, hoje } = acJanela();
+  const dias = [];
+  for (let d = ini; d <= fim; d = pzSomaDias(d, 1)) dias.push(d);
+  const n = dias.length;
+  const chaves = dias.map(pzChave);
+  // posição 0 = vencidas (antes da janela) · 1..n = os dias · n+1 = depois da janela
+  const cel = () => ({ v: new Array(n + 2).fill(0), total: 0 });
+  const soma = (c, col) => { c.v[col]++; c.total++; };
+  const mapa = acMapaMunicipios(ac.tdc);
+  const topo = {};      // categoria -> { cel, cods: { cod -> { cod, desc, reg, cel } } }
+  const arvore = {};    // centro -> { centro, nome, cel, muns: { chave -> { chave, nome, cel, cats } } }
+  const opcoes = {};    // remessas WIN (pro filtro), antes de aplicar o próprio filtro de WIN
+  const itens = [];     // cada ordem contada, pra lista que abre ao clicar num número
+  const geral = cel();
+  let progFora = 0;
+
+  ac.tdc.forEach(r => {
+    const prazo = parseDateTimeStr(r[PZ_PRAZO]);
+    if (!prazo) return;
+    if (ac.tipo && getTipoOrdem(r) !== ac.tipo) return;
+    const cat = acCatDe(r);
+    if (ac.perdas === 'sem' && cat === 'PERDAS') return;
+    if (ac.perdas === 'so' && cat !== 'PERDAS') return;
+    const centro = acCentroDe(r, mapa);
+    if (ac.cs && centro !== ac.cs) return;
+    const cod = opCodigoServico(r);
+    const winOk = !ac.wins.length || ac.wins.includes(cod);
+    const estado = (r['Estado TdC'] || '').trim().toLowerCase();
+    if (PZ_ESTADOS_FORA.includes(estado) && !ac.incluirProg) { if (winOk) progFora++; return; }
+    const desc = acTitulo((r['Tipo Remessa WIN'] || r[' Tipo de Serviço'] || '').trim().split(' - ').slice(1).join(' - '));
+    const o = opcoes[cod] || (opcoes[cod] = { cod, desc, cat, n: 0 });
+    o.n++;
+    if (!winOk) return;
+
+    const k = pzChave(prazo);
+    const col = k < chaves[0] ? 0 : k > chaves[n - 1] ? n + 1 : chaves.indexOf(k) + 1;
+    const munNome = String(r['Município'] || '').trim() || '(sem município)';
+    const munChave = acNorm(munNome);
+
+    const t = topo[cat] || (topo[cat] = { cel: cel(), cods: {} });
+    soma(t.cel, col);
+    soma((t.cods[cod] || (t.cods[cod] = { cod, desc, reg: getTipoOrdem(r), cel: cel() })).cel, col);
+    soma(geral, col);
+
+    const c = arvore[centro] || (arvore[centro] = { centro, nome: acNomeCentro(centro), cel: cel(), muns: {} });
+    soma(c.cel, col);
+    const m = c.muns[munChave] || (c.muns[munChave] = { chave: munChave, nome: munNome, cel: cel(), cats: {} });
+    soma(m.cel, col);
+    soma(m.cats[cat] || (m.cats[cat] = cel()), col);
+
+    itens.push({ r, col, cat, cod, centro, mun: munChave });
+  });
+
+  AC_CENTROS.forEach(x => {   // os centros aparecem sempre (sem filtro de centro), mesmo zerados
+    if ((!ac.cs || ac.cs === x.id) && !arvore[x.id]) arvore[x.id] = { centro: x.id, nome: x.nome, cel: cel(), muns: {} };
+  });
+  const ordemCentro = id => { const i = AC_CENTROS.findIndex(x => x.id === id); return i < 0 ? 99 : i; };
+  const lista = Object.values(arvore).sort((a, b) => ordemCentro(a.centro) - ordemCentro(b.centro));
+  lista.forEach(c => { c.munList = Object.values(c.muns).sort((a, b) => b.cel.total - a.cel.total || a.nome.localeCompare(b.nome)); });
+  return { ini, fim, hoje, dias, n, topo, arvore: lista, opcoes, itens, geral, progFora };
+}
+
+function acRender() {
+  const res = acCalcular();
+  ac.ultimo = res;
+  ac.specs = [];
+  const { ini, fim, hoje, dias, n } = res;
+  const dm = pzDM;
+  const chaveHoje = pzChave(hoje);
+  const vencCol = ini <= hoje;   // com a janela começando hoje (ou antes), a 1ª coluna é "vencidas"
+
+  // colunas visíveis: vencidas, os dias (sáb/dom sem nenhuma ordem somem) e depois
+  const cols = [0];
+  for (let i = 1; i <= n; i++) {
+    const dow = dias[i - 1].getDay();
+    if ((dow === 0 || dow === 6) && !res.geral.v[i]) continue;
+    cols.push(i);
+  }
+  cols.push(n + 1);
+
+  // filtros na tela
+  ['', 'REG', 'NREG'].forEach(t => acEl('ac-t-' + t).classList.toggle('active', ac.tipo === t));
+  ['com', 'so', 'sem'].forEach(p => acEl('ac-p-' + p).classList.toggle('active', ac.perdas === p));
+  [['todos', ''], ['jz', 'Juazeiro'], ['ml', 'Milagres'], ['cp', 'C. Sales']].forEach(([id, cs]) => acEl('ac-cs-' + id).classList.toggle('active', ac.cs === cs));
+  const hojeK = pzChave(hoje), iniK = pzChave(ini), fimK = pzChave(fim);
+  acEl('ac-j-sete').classList.toggle('active', iniK === hojeK && fimK === pzChave(pzSomaDias(hoje, 7)));
+  acEl('ac-j-semana').classList.toggle('active', iniK === pzChave(acSegunda(hoje)) && fimK === pzChave(pzSomaDias(acSegunda(hoje), 6)));
+  acEl('ac-j-quinze').classList.toggle('active', iniK === hojeK && fimK === pzChave(pzSomaDias(hoje, 14)));
+  acEl('ac-d-ini').value = acYmd(ini);
+  acEl('ac-d-fim').value = acYmd(fim);
+  acEl('ac-incluir-prog').checked = ac.incluirProg;
+  acRenderOpcoesWin(res);
+
+  const sufCs = ac.cs ? ' · ' + acNomeCentro(ac.cs) : '';
+  acEl('ac-titulo').textContent = 'Prazos de ' + dm(ini) + ' a ' + dm(fim) + ' · ' + res.geral.total + ' ordens abertas' + sufCs;
+  acEl('ac-titulo-baixo').textContent = 'Por centro de serviço e município' + sufCs;
+
+  // cabeçalho
+  const nomeCol = i => i === 0 ? (vencCol ? 'Vencidas' : 'Antes de ' + dm(ini)) : i === n + 1 ? 'Depois de ' + dm(fim) : AC_DIAS[dias[i - 1].getDay()] + ' ' + dm(dias[i - 1]);
+  const cabeca = primeira => '<tr><th>' + primeira + '</th>' + cols.map(i => {
+    if (i === 0) return '<th class="' + (vencCol ? 'ac-th-venc' : 'ac-th-dep') + '" title="Ordens ainda abertas com prazo anterior a ' + dm(ini) + '">' + (vencCol ? 'VENCIDAS' : 'ANTES') +
+      '<span class="ac-sub">' + (vencCol ? (iniK === hojeK ? 'atrasadas' : 'antes de ' + dm(ini)) : 'até ' + dm(pzSomaDias(ini, -1))) + '</span></th>';
+    if (i === n + 1) return '<th class="ac-th-dep" title="Ordens abertas com prazo depois de ' + dm(fim) + '">DEPOIS<span class="ac-sub">após ' + dm(fim) + '</span></th>';
+    const d = dias[i - 1], venc = d < hoje, hojeC = pzChave(d) === chaveHoje;
+    return '<th class="' + (venc ? 'ac-th-venc' : hojeC ? 'ac-th-hoje' : '') + '" title="' + (venc ? 'O prazo já passou: o que aparece aqui ainda está aberto (vencido)' : hojeC ? 'Hoje' : '') + '">' +
+      AC_DIAS[d.getDay()] + '<span class="ac-data">' + dm(d) + '</span></th>';
+  }).join('') + '<th style="border-left:2px solid var(--gray-200);">TOTAL</th></tr>';
+
+  // células: cada número > 0 abre a lista de OS daquela linha e coluna
+  const celulas = (c, filtro, rotulo) => {
+    const td = (num, cls, col) => {
+      let attr = '';
+      if (num) {
+        const quando = col === 'T' ? 'prazo em qualquer data'
+          : col === 0 ? 'prazo anterior a ' + dm(ini)
+          : col === n + 1 ? 'prazo depois de ' + dm(fim)
+          : 'prazo ' + nomeCol(col).toLowerCase();
+        ac.specs.push({ filtro, col, rotulo, colNome: col === 'T' ? 'Todos os prazos' : nomeCol(col), quando });
+        attr = ' onclick="event.stopPropagation();acVerOS(' + (ac.specs.length - 1) + ')" title="Ver as ' + num + ' OS"';
+      }
+      return '<td class="ac-c' + cls + (num ? ' ac-click' : '') + '"' + attr + '>' + (num || '–') + '</td>';
+    };
+    return cols.map(i => {
+      const num = c.v[i];
+      let cls = '';
+      if (i === 0) cls = vencCol ? ' ac-venc' : '';
+      else if (i <= n) { const d = dias[i - 1]; cls = d < hoje ? ' ac-venc' : pzChave(d) === chaveHoje ? ' ac-hoje' : ''; }
+      return td(num, cls + (num ? '' : ' ac-zero'), i);
+    }).join('') + td(c.total, ' ac-tot' + (c.total ? '' : ' ac-zero'), 'T');
+  };
+  const rotCols = cols.map(nomeCol);
+  const linhaTsv = (rot, c) => rot.concat(cols.map(i => c.v[i])).concat([c.total]).join('\t');
+  const mais = (aberto, ativo) => '<span class="ac-mais' + (ativo ? '' : ' ac-off') + '">' + (aberto ? '−' : '+') + '</span>';
+  const vazio = '<tr><td colspan="' + (cols.length + 2) + '" style="text-align:center;padding:18px;color:var(--gray-400);">Nenhuma ordem aberta com esses filtros.</td></tr>';
+
+  // ── Bloco 1: tipo de serviço (e, abrindo, as remessas WIN) ──
+  const c1 = [], t1 = [['Tipo de serviço', 'Remessa WIN'].concat(rotCols).concat(['Total']).join('\t')];
+  AC_CATS.forEach(c => {
+    const t = res.topo[c.k];
+    const cel = t ? t.cel : { v: new Array(n + 2).fill(0), total: 0 };
+    if (!cel.total && !(c.fixa && ac.perdas !== 'so')) return;
+    const aberto = cel.total > 0 && ac.abertosCat.has(c.k);
+    c1.push('<tr class="ac-pai' + (cel.total ? '' : ' ac-sem-abrir') + '"' + (cel.total ? ' onclick="acToggleCat(\'' + c.k + '\')"' : '') + '><td>' + mais(aberto, cel.total > 0) + acEsc(c.nome) + '</td>' + celulas(cel, { cat: c.k }, c.nome) + '</tr>');
+    t1.push(linhaTsv([c.nome, 'Todas'], cel));
+    if (!t) return;
+    Object.values(t.cods).sort((a, b) => b.cel.total - a.cel.total || a.cod.localeCompare(b.cod)).forEach(w => {
+      const pill = ac.tipo || (w.reg !== 'REG' && w.reg !== 'NREG') ? '' : '<span class="ac-pill ' + (w.reg === 'REG' ? 'reg' : 'nreg') + '">' + (w.reg === 'REG' ? 'REG' : 'N. REG') + '</span>';
+      if (aberto) c1.push('<tr class="ac-filho"><td title="' + acEsc(w.cod + ' ' + w.desc) + '"><span class="ac-cod">' + acEsc(w.cod) + '</span>' + acEsc(w.desc) + pill + '</td>' + celulas(w.cel, { cat: c.k, cod: w.cod }, c.nome + ' · ' + w.cod) + '</tr>');
+      t1.push(linhaTsv([c.nome, w.cod + ' ' + w.desc], w.cel));
+    });
+  });
+  if (!res.geral.total) c1.push(vazio);
+  c1.push('<tr class="ac-total"><td>' + mais(false, false) + 'Total Geral</td>' + celulas(res.geral, {}, 'Todas as ordens' + sufCs) + '</tr>');
+  t1.push(linhaTsv(['Total Geral', ''], res.geral));
+  acEl('ac-cab-cima').innerHTML = cabeca('Tipo de serviço');
+  acEl('ac-corpo-cima').innerHTML = c1.join('');
+  ac.tsv.cima = t1.join('\n');
+
+  // ── Bloco 2: centro de serviço > município > tipo de serviço ──
+  const c2 = [], t2 = [['Centro de serviço', 'Município', 'Tipo de serviço'].concat(rotCols).concat(['Total']).join('\t')];
+  ac.chavesLin = [];
+  const idxLin = chave => { ac.chavesLin.push(chave); return ac.chavesLin.length - 1; };
+  res.arvore.forEach(c => {
+    const kC = 'c|' + c.centro;
+    const abertoC = c.cel.total > 0 && ac.abertosLin.has(kC);
+    c2.push('<tr class="ac-pai' + (c.cel.total ? '' : ' ac-sem-abrir') + '"' + (c.cel.total ? ' onclick="acToggleLin(' + idxLin(kC) + ')"' : '') + '><td>' + mais(abertoC, c.cel.total > 0) + acEsc(c.nome) + '</td>' + celulas(c.cel, { centro: c.centro }, c.nome) + '</tr>');
+    t2.push(linhaTsv([c.nome, '', ''], c.cel));
+    c.munList.forEach(m => {
+      const kM = 'm|' + c.centro + '|' + m.chave;
+      const abertoM = abertoC && ac.abertosLin.has(kM);
+      if (abertoC) c2.push('<tr class="ac-pai ac-n2" onclick="acToggleLin(' + idxLin(kM) + ')"><td>' + mais(abertoM, true) + acEsc(m.nome) + '</td>' + celulas(m.cel, { centro: c.centro, mun: m.chave }, c.nome + ' · ' + m.nome) + '</tr>');
+      t2.push(linhaTsv([c.nome, m.nome, ''], m.cel));
+      AC_CATS.forEach(cat => {
+        const cl = m.cats[cat.k];
+        if (!cl) return;
+        if (abertoM) c2.push('<tr class="ac-filho ac-n2 ac-n3"><td>' + acEsc(cat.nome) + '</td>' + celulas(cl, { centro: c.centro, mun: m.chave, cat: cat.k }, c.nome + ' · ' + m.nome + ' · ' + cat.nome) + '</tr>');
+        t2.push(linhaTsv([c.nome, m.nome, cat.nome], cl));
+      });
+    });
+  });
+  if (!res.geral.total) c2.push(vazio);
+  c2.push('<tr class="ac-total"><td>' + mais(false, false) + 'Total Geral</td>' + celulas(res.geral, {}, 'Todas as ordens' + sufCs) + '</tr>');
+  t2.push(linhaTsv(['Total Geral', '', ''], res.geral));
+  acEl('ac-cab-baixo').innerHTML = cabeca('Centro de serviço · Município');
+  acEl('ac-corpo-baixo').innerHTML = c2.join('');
+  ac.tsv.baixo = t2.join('\n');
+
+  const larg = (300 + (cols.length + 1) * 66) + 'px';   // com muitos dias a tabela rola em vez de espremer
+  acEl('ac-tab-cima').style.minWidth = larg;
+  acEl('ac-tab-baixo').style.minWidth = larg;
+
+  const caixa = (cor, fundo, borda, txt) => '<div style="font-size:11.5px;color:' + cor + ';background:' + fundo + ';border:1px solid ' + borda + ';border-radius:8px;padding:6px 10px;margin-top:6px;">' + txt + '</div>';
+  acEl('ac-aviso').innerHTML = res.progFora
+    ? caixa('#8a6d1a', '#fdf6e3', '#f0e0b0', 'ℹ️ ' + res.progFora + ' ordem(ns) em "programáveis/a reprogramar" ficam fora da conta (igual ao Painel Gerencial) — marque "Incluir" pra ver.')
+    : '';
+}
+
+// Lista de OS do número clicado: reaproveita a janela do Painel Gerencial (mesma busca, mesma cópia).
+function acVerOS(k) {
+  const s = ac.specs[k], res = ac.ultimo;
+  if (!s || !res) return;
+  const f = s.filtro;
+  const lista = res.itens.filter(x =>
+    (s.col === 'T' || x.col === s.col) &&
+    (!f.cat || x.cat === f.cat) && (!f.cod || x.cod === f.cod) && (!f.centro || x.centro === f.centro) && (!f.mun || x.mun === f.mun)
+  ).map(x => x.r);
+  pgModalDados = lista;
+  document.getElementById('pg-modal-title').textContent = s.rotulo + ' · ' + s.colNome;
+  document.getElementById('pg-modal-sub').textContent = lista.length + ' ordens de serviço abertas · ' + s.quando;
+  document.getElementById('pg-modal-search').value = '';
+  pgFiltrarModal();
+  document.getElementById('pg-modal').style.display = 'flex';
+}
+
+// Menu do filtro de Remessa WIN: os códigos que têm ordem aberta, agrupados por tipo de serviço.
+function acRenderOpcoesWin(res) {
+  const lista = Object.assign({}, res.opcoes);
+  ac.wins.forEach(c => { if (!lista[c]) lista[c] = { cod: c, desc: '', cat: 'OUTROS', n: 0 }; });   // marcado que hoje não tem ordem: continua desmarcável
+  const box = acEl('ac-win-opcoes');
+  const rolagem = box.scrollTop;
+  let html = '';
+  AC_CATS.forEach(c => {
+    const cods = Object.values(lista).filter(o => o.cat === c.k).sort((a, b) => b.n - a.n || a.cod.localeCompare(b.cod));
+    if (!cods.length) return;
+    html += '<div class="ac-win-grupo">' + acEsc(c.nome) + '</div>';
+    cods.forEach(o => {
+      html += '<label title="' + acEsc(o.cod + (o.desc ? ' · ' + o.desc : '')) + '"><input type="checkbox" value="' + acEsc(o.cod) + '"' + (ac.wins.includes(o.cod) ? ' checked' : '') + ' onchange="acToggleWin(this)"> ' +
+        '<span style="font-family:var(--font-mono);font-weight:700;">' + acEsc(o.cod) + '</span> <span style="color:var(--gray-400);">' + acEsc(o.desc.slice(0, 26)) + '</span> <span style="color:var(--gray-400);">(' + o.n + ')</span></label>';
+    });
+  });
+  box.innerHTML = html || '<div style="padding:8px;font-size:12px;color:var(--gray-400);">Sem remessas abertas.</div>';
+  box.scrollTop = rolagem;
+  const b = acEl('ac-win-btn');
+  b.textContent = !ac.wins.length ? 'Todas' : ac.wins.length === 1 ? ac.wins[0] : ac.wins.length + ' remessas';
+  b.style.fontWeight = ac.wins.length ? '700' : '';
+}
+
+function acSetTipo(t) { ac.tipo = t; acRender(); }
+function acSetPerdas(p) { ac.perdas = p; acRender(); }
+function acSetCs(cs) { ac.cs = cs; acRender(); }
+function acToggleIncluirProg(v) { ac.incluirProg = v; acRender(); }
+function acToggleCat(k) { if (ac.abertosCat.has(k)) ac.abertosCat.delete(k); else ac.abertosCat.add(k); acRender(); }
+function acToggleLin(i) {
+  const k = ac.chavesLin[i];
+  if (ac.abertosLin.has(k)) ac.abertosLin.delete(k); else ac.abertosLin.add(k);
+  acRender();
+}
+function acRecolher(bloco) { (bloco === 'cima' ? ac.abertosCat : ac.abertosLin).clear(); acRender(); }
+function acExpandir(bloco) {
+  const res = ac.ultimo;
+  if (!res) return;
+  if (bloco === 'cima') Object.keys(res.topo).forEach(k => ac.abertosCat.add(k));
+  else res.arvore.forEach(c => { ac.abertosLin.add('c|' + c.centro); c.munList.forEach(m => ac.abertosLin.add('m|' + c.centro + '|' + m.chave)); });
+  acRender();
+}
+
+// Datas: botões prontos ou calendário (de / até). Máximo de AC_MAX_DIAS dias na tela.
+function acPreset(p) {
+  const h = acHojeData();
+  if (p === 'sete') { ac.ini = null; ac.fim = null; }
+  else if (p === 'semana') { ac.ini = acSegunda(h); ac.fim = pzSomaDias(acSegunda(h), 6); }
+  else if (p === 'quinze') { ac.ini = h; ac.fim = pzSomaDias(h, 14); }
+  acRender();
+}
+function acSetDatas() {
+  const lerData = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const a = lerData(acEl('ac-d-ini').value), b = lerData(acEl('ac-d-fim').value);
+  if (!a || !b) return;
+  ac.ini = a;
+  ac.fim = b < a ? a : b;
+  if ((ac.fim - ac.ini) / 86400000 > AC_MAX_DIAS - 1) {
+    ac.fim = pzSomaDias(ac.ini, AC_MAX_DIAS - 1);
+    showToast('Máximo de ' + AC_MAX_DIAS + ' dias na tela', 3000);
+  }
+  acRender();
+}
+
+function acToggleWinMenu(e) {
+  if (e) e.stopPropagation();
+  const m = acEl('ac-win-menu');
+  m.style.display = m.style.display === 'none' ? 'block' : 'none';
+}
+function acToggleWin(cb) {
+  if (cb.checked) { if (!ac.wins.includes(cb.value)) ac.wins.push(cb.value); }
+  else ac.wins = ac.wins.filter(x => x !== cb.value);
+  acRender();
+}
+function acWinLimpar() { ac.wins = []; acRender(); }
+document.addEventListener('click', e => {
+  const m = acEl('ac-win-menu');
+  if (m && m.style.display !== 'none' && !(e.target.closest && e.target.closest('#ac-win-wrap'))) m.style.display = 'none';
+});
+function acCopiar(qual) {
+  const txt = ac.tsv[qual];
+  if (!txt) return;
+  navigator.clipboard.writeText(txt).then(() => {
+    const btn = acEl('btn-ac-copiar-' + qual);
+    const original = btn.textContent;
+    btn.textContent = '✔ Copiado!';
+    setTimeout(() => { btn.textContent = original; }, 2000);
+  }).catch(() => showToast('Não foi possível copiar', 3000));
+}
+
+async function acompCarregar() {
+  if (ac.carregando) return;
+  ac.carregando = true;
+  const primeira = !ac.tdc.length;
+  if (primeira) {
+    acEl('ac-loading').style.display = 'block';
+    acEl('ac-conteudo').style.display = 'none';
+  }
+  try {
+    const carimbo = await buscarCarimbo('Sul');
+    if (primeira || carimbo !== ac.carimbo) {
+      const j = await pzFetchComRetry(SB_URL + '/rest/v1/snapshots?regiao=eq.Sul&select=dados,atualizado_em');
+      ac.tdc = (j[0] && j[0].dados) || [];
+      ac.carimbo = (j[0] && j[0].atualizado_em) || carimbo;
+    }
+    acEl('ac-conteudo').style.display = 'block';
+    acRender();
+    pintarIndicadorTopo(ac.carimbo);
+  } catch (e) {
+    showToast('Erro ao carregar Acompanhamento de Prazos: ' + e.message, 4000);
+  } finally {
+    ac.carregando = false;
+    acEl('ac-loading').style.display = 'none';
+  }
+}
+
 // ══ AVISOS DE PRAZO (WhatsApp): indicador de status + botão de pausa ══
 // O motor de avisos (eorder_alertas.py, na VPS) publica um resumo a cada rodada em
 // snapshots/'Alertas_status'; aqui a gente só LÊ e pinta. A pausa vai no sentido
@@ -9817,6 +10389,8 @@ async function verificarAtualizacoes() {
     } else if (document.getElementById('prazo-section').style.display !== 'none') {
       // prazoCarregar() já compara os carimbos e só rebaixa o que mudou.
       prazoCarregar();
+    } else if (document.getElementById('acomp-section').style.display !== 'none') {
+      acompCarregar();   // compara o carimbo do Sul e só rebaixa se mudou; redesenha sempre (a semana vira sozinha na segunda)
     } else if (document.getElementById('controle-section').style.display !== 'none') {
       controleCarregar();   // idem: compara o carimbo da região Controle_Prazo (1 publicação por dia)
     }
