@@ -282,6 +282,12 @@
   .ac-pill.reg { background:#e8f0fe; color:#1565c0; }
   .ac-pill.nreg { background:var(--gray-100); color:var(--gray-700); }
   .ac-win-grupo { font-size:10px; color:var(--gray-400); font-weight:700; text-transform:uppercase; padding:6px 8px 2px; }
+  .ac-win-grupo.ac-win-clic { cursor:pointer; padding:7px 8px 3px; }
+  .ac-win-grupo.ac-win-clic:hover { color:var(--navy); background:var(--gray-100); }
+  .ac-chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ac-chips .pg-tipo-btn .ac-chip-n { font-size:10px; opacity:.65; margin-left:5px; font-family:var(--font-mono); font-weight:600; }
+  .ac-chips .pg-tipo-btn.ac-parcial { background:#fff3d6; border-color:#e8a020; color:#8a5a00; }
+  .ac-chips .pg-tipo-btn.ac-vazio { opacity:.5; }
   .tab-section { padding: 24px 40px; }
   .nav-tabs { padding: 0 32px; }
   /* Celular: os 40px+20px de padding empilhados (seção + .op-panel) do
@@ -1511,6 +1517,22 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
       </div>
     </div>
     <div class="ac-filtros" style="margin-top:10px;">
+      <div class="ac-fg" style="flex-wrap:wrap;">
+        <span class="ac-fl">Tipo de serviço:</span>
+        <span class="ac-chips" id="ac-chips-cat"></span>
+      </div>
+      <div class="ac-fg">
+        <span class="ac-fl" title="Ligado aos botões de Tipo de serviço ao lado: marcar um tipo marca as remessas dele, e marcar remessas aqui acende o tipo.">Remessa WIN:</span>
+        <div class="pg-multisel" id="ac-win-wrap">
+          <button type="button" class="pg-multisel-btn" id="ac-win-btn" onclick="acToggleWinMenu(event)" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Todas</button>
+          <div class="pg-multisel-menu" id="ac-win-menu" style="display:none;min-width:330px;">
+            <div id="ac-win-opcoes" style="max-height:300px;overflow-y:auto;"></div>
+            <div class="pg-multisel-actions"><a onclick="acWinLimpar()">Limpar</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ac-filtros" style="margin-top:10px;">
       <div class="ac-fg">
         <span class="ac-fl">Datas:</span>
         <button class="pg-tipo-btn" id="ac-j-sete" onclick="acPreset('sete')">Hoje + 7 dias</button>
@@ -1520,16 +1542,6 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
         <input type="date" id="ac-d-ini" class="ac-data-in" onchange="acSetDatas()">
         <span style="font-size:12px;color:var(--gray-400);">até</span>
         <input type="date" id="ac-d-fim" class="ac-data-in" onchange="acSetDatas()">
-      </div>
-      <div class="ac-fg">
-        <span class="ac-fl">Remessa WIN:</span>
-        <div class="pg-multisel" id="ac-win-wrap">
-          <button type="button" class="pg-multisel-btn" id="ac-win-btn" onclick="acToggleWinMenu(event)" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Todas</button>
-          <div class="pg-multisel-menu" id="ac-win-menu" style="display:none;min-width:310px;">
-            <div id="ac-win-opcoes" style="max-height:300px;overflow-y:auto;"></div>
-            <div class="pg-multisel-actions"><a onclick="acWinLimpar()">Limpar</a></div>
-          </div>
-        </div>
       </div>
       <label class="ac-fg" style="font-size:12px;color:var(--gray-700);cursor:pointer;" title="O Painel Gerencial não conta essas ordens em Estouradas/No Prazo (é backlog sem equipe). Marque pra incluir.">
         <input type="checkbox" id="ac-incluir-prog" onchange="acToggleIncluirProg(this.checked)"> Incluir programáveis / a reprogramar
@@ -9790,10 +9802,13 @@ function acRenderOpcoesWin(res) {
   const box = acEl('ac-win-opcoes');
   const rolagem = box.scrollTop;
   let html = '';
+  const cat = acCatalogo();
   AC_CATS.forEach(c => {
     const cods = Object.values(lista).filter(o => o.cat === c.k).sort((a, b) => b.n - a.n || a.cod.localeCompare(b.cod));
     if (!cods.length) return;
-    html += '<div class="ac-win-grupo">' + acEsc(c.nome) + '</div>';
+    const est = acEstadoCat(c.k, cat);
+    html += '<div class="ac-win-grupo ac-win-clic" onclick="acChipCat(\'' + c.k + '\')" title="Marcar ou desmarcar todas as remessas de ' + acEsc(c.nome) + '">' +
+      (est === 'todas' ? '☑' : est === 'parte' ? '▣' : '☐') + ' ' + acEsc(c.nome) + '</div>';
     cods.forEach(o => {
       html += '<label title="' + acEsc(o.cod + (o.desc ? ' · ' + o.desc : '')) + '"><input type="checkbox" value="' + acEsc(o.cod) + '"' + (ac.wins.includes(o.cod) ? ' checked' : '') + ' onchange="acToggleWin(this)"> ' +
         '<span style="font-family:var(--font-mono);font-weight:700;">' + acEsc(o.cod) + '</span> <span style="color:var(--gray-400);">' + acEsc(o.desc.slice(0, 26)) + '</span> <span style="color:var(--gray-400);">(' + o.n + ')</span></label>';
@@ -9802,8 +9817,60 @@ function acRenderOpcoesWin(res) {
   box.innerHTML = html || '<div style="padding:8px;font-size:12px;color:var(--gray-400);">Sem remessas abertas.</div>';
   box.scrollTop = rolagem;
   const b = acEl('ac-win-btn');
-  b.textContent = !ac.wins.length ? 'Todas' : ac.wins.length === 1 ? ac.wins[0] : ac.wins.length + ' remessas';
+  b.textContent = acRotuloWin(cat);
+  b.title = b.textContent;
   b.style.fontWeight = ac.wins.length ? '700' : '';
+  acRenderChipsCat(res, cat);
+}
+
+// Todas as remessas WIN que existem na base (sem filtro nenhum), por tipo de serviço. É a régua do "tipo inteiro marcado":
+// não pode depender dos filtros da tela, senão trocar Reguladas/Não reguladas mudaria o que "Religação inteira" quer dizer.
+function acCatalogo() {
+  if (ac._cat && ac._cat.ref === ac.tdc) return ac._cat;
+  const porCat = {}, vistos = {};
+  ac.tdc.forEach(r => {
+    const cod = opCodigoServico(r);
+    if (!cod || vistos[cod]) return;
+    vistos[cod] = true;
+    const k = acCatDe(r);
+    (porCat[k] = porCat[k] || []).push({ cod, desc: acTitulo((r['Tipo Remessa WIN'] || r[' Tipo de Serviço'] || '').trim().split(' - ').slice(1).join(' - ')) });
+  });
+  return (ac._cat = { ref: ac.tdc, porCat });
+}
+// 'todas' = todas as remessas do tipo estão marcadas · 'parte' = só algumas · 'nenhuma'
+function acEstadoCat(k, cat) {
+  const cods = cat.porCat[k] || [];
+  const marc = cods.filter(x => ac.wins.includes(x.cod)).length;
+  return !cods.length || !marc ? 'nenhuma' : marc === cods.length ? 'todas' : 'parte';
+}
+function acRotuloWin(cat) {
+  if (!ac.wins.length) return 'Todas';
+  const cobertos = new Set(), nomes = [];
+  AC_CATS.forEach(c => { if (acEstadoCat(c.k, cat) === 'todas') { nomes.push(c.nome); cat.porCat[c.k].forEach(x => cobertos.add(x.cod)); } });
+  const soltas = ac.wins.filter(w => !cobertos.has(w));
+  if (soltas.length) nomes.push(soltas.length <= 2 ? soltas.join(', ') : soltas.length + ' remessas');
+  return nomes.join(' + ');
+}
+// Botões de Tipo de serviço (em cima): refletem as remessas marcadas na Remessa WIN, e mexer neles marca/desmarca as remessas.
+function acRenderChipsCat(res, cat) {
+  const contagem = {};
+  Object.values(res.opcoes).forEach(o => { contagem[o.cat] = (contagem[o.cat] || 0) + o.n; });
+  let html = '<button class="pg-tipo-btn' + (ac.wins.length ? '' : ' active') + '" onclick="acWinLimpar()" title="Sem filtro de tipo de serviço nem de remessa">Todos</button>';
+  AC_CATS.forEach(c => {
+    if (!(cat.porCat[c.k] || []).length) return;
+    const est = acEstadoCat(c.k, cat), n = contagem[c.k] || 0;
+    html += '<button class="pg-tipo-btn' + (est === 'todas' ? ' active' : est === 'parte' ? ' ac-parcial' : '') + (!n && est === 'nenhuma' ? ' ac-vazio' : '') + '" onclick="acChipCat(\'' + c.k + '\')" ' +
+      'title="' + (est === 'parte' ? 'Só algumas remessas de ' + acEsc(c.nome) + ' estão marcadas. Clique para marcar todas.' : 'Marca ou desmarca as remessas WIN de ' + acEsc(c.nome)) + '">' +
+      acEsc(c.nome) + '<span class="ac-chip-n">' + n + '</span></button>';
+  });
+  acEl('ac-chips-cat').innerHTML = html;
+}
+function acChipCat(k) {
+  const cods = (acCatalogo().porCat[k] || []).map(x => x.cod);
+  if (!cods.length) return;
+  if (cods.every(c => ac.wins.includes(c))) ac.wins = ac.wins.filter(w => !cods.includes(w));   // tipo inteiro marcado -> desmarca
+  else cods.forEach(c => { if (!ac.wins.includes(c)) ac.wins.push(c); });                         // senão marca o tipo inteiro
+  acRender();
 }
 
 function acSetTipo(t) { ac.tipo = t; acRender(); }
