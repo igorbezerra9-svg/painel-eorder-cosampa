@@ -616,7 +616,26 @@ XP_DATA_INI      = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/d
 XP_DATA_FIM      = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[1]/tbody[1]/tr[2]/td[1]/table/tbody/tr[12]/td[2]/table/tbody/tr/td[3]/table/tbody/tr/td[1]//input'
 XP_BTN_BUSCAR    = '/html/body/div[2]/div/div[2]/div/div[2]/div/div[2]/div/div/div[1]/table/tbody/tr/td/div/div[2]/div/form/table[3]/tbody/tr/td/table/tbody/tr/td[3]/button'
 
-XP_BTN_EXPORTAR    = '/html/body/div[2]/div/div[2]/div/div[3]/div[1]/div/div[2]'
+# O botao Exportar e o que mais falha de todos: 8 das 9 falhas de endereco em
+# 657 rodadas (medido 28/12/2026). Por isso ele ganhou um endereco robusto na
+# frente -- o absoluto segue como rede (ver _find, que aceita lista).
+#
+# Como foi escolhido, sondando a tela logada em 28/12/2026:
+#   - o botao e <div class="badged"> com <img src=".../excel64.png"> dentro;
+#   - o id NAO serve: e gerado e muda a cada sessao (BADGEDICON24020f num dia,
+#     BADGEDICON1b5a98 no outro). So 'workArea' e id estavel na arvore;
+#   - ha 3 botoes 'badged' na mesma barra, que e de onde vem o div[1]/div[2].
+# E o criterio de aceite foi duro: o candidato tem que casar UM elemento e ser
+# o MESMO no que o absoluto acha. Clicar no botao vizinho nao daria erro --
+# daria o relatorio errado, em silencio.
+#   //*[@id="workArea"]//div[badged][img excel64]  -> casou 1, mesmo no  OK
+#   //img[contains(@src,"excel64")]/..             -> casou 2           RECUSADO
+# (o segundo e o que parece obvio de escrever, e esta errado: ha duas imagens
+#  com excel64 no src, so uma dentro de um div.badged.)
+XP_BTN_EXPORTAR    = [
+    '//*[@id="workArea"]//div[contains(@class,"badged")][.//img[contains(@src,"excel64")]]',
+    '/html/body/div[2]/div/div[2]/div/div[3]/div[1]/div/div[2]',
+]
 XP_CAMPO_NOME_EXP  = '//input[contains(@placeholder, "default")]'
 XP_BTN_OK_EXP      = '/html/body/div[2]/div/div[2]/div/div[5]/div/div[2]/div/div/div/div/div[2]/div/form/div[2]/table/tbody/tr/td[1]/button'
 XP_FECHAR_MSG_EXP  = '/html/body/div[3]/div[2]/div[1]/div/div[2]'
@@ -715,10 +734,52 @@ class EOrderExecucaoBot:
             self.driver.command_executor.set_timeout(300)
         except Exception:
             pass
+        # O --start-maximized NAO pega sob Xvfb: a janela nasce 945x1060 numa
+        # tela de 1920x1080 (medido em 23/12/2026, 5 aberturas, todas iguais).
+        # Os XPaths absolutos desta classe foram calibrados NESSA largura. Por
+        # isso o tamanho e conferido: se um dia mudar -- Chrome novo, outro
+        # Xvfb, alguem 'consertando' o maximizar -- o eOrder muda de layout e
+        # os XPaths quebram TODOS de uma vez, sem nada dizer o porque.
+        # So avisa; nao mexe no tamanho, que seria trocar o problema de lugar.
+        try:
+            t = self.driver.get_window_size()
+            if (t["width"], t["height"]) != self._JANELA_CALIBRADA:
+                self._plog(
+                    "⚠️  Janela %dx%d, e os XPaths foram calibrados em %dx%d. "
+                    "Se a tela nao for encontrada, o tamanho e o primeiro suspeito."
+                    % (t["width"], t["height"],
+                       self._JANELA_CALIBRADA[0], self._JANELA_CALIBRADA[1]))
+        except Exception:
+            pass
         if self.minimizado:
             self.driver.minimize_window()
 
+    # Um endereço pode ser uma LISTA de alternativas, tentadas em ordem.
+    # A ÚLTIMA é sempre o XPath absoluto que já funcionava: ela é a rede de
+    # segurança, e por isso é a única que ganha o tempo cheio de espera --
+    # alternativa que não está na tela não aparece por esperar mais.
+    _TEMPO_ALTERNATIVA = 4
+
     def _find(self, xpath, condition=EC.visibility_of_element_located, timeout=20):
+        if isinstance(xpath, (list, tuple)):
+            alternativas = [x for x in xpath if x]
+            if not alternativas:
+                raise TimeoutException("Endereço vazio (lista sem alternativas)")
+            ultima = len(alternativas) - 1
+            erro = None
+            for i, alt in enumerate(alternativas):
+                espera = timeout if i == ultima else min(timeout, self._TEMPO_ALTERNATIVA)
+                try:
+                    el = self._find_um(alt, condition, espera)
+                    if i != ultima:
+                        self._plog(f"   (achei pelo caminho robusto {i + 1}/{ultima + 1})")
+                    return el
+                except Exception as e:
+                    erro = e
+            raise erro
+        return self._find_um(xpath, condition, timeout)
+
+    def _find_um(self, xpath, condition=EC.visibility_of_element_located, timeout=20):
         driver = self.driver
         wait_fast = WebDriverWait(driver, min(timeout, 4), poll_frequency=0.2)
 
@@ -767,6 +828,9 @@ class EOrderExecucaoBot:
     # O portal (eOrder) às vezes redesenha a tela ENTRE achar o elemento e clicar nele ("stale element reference").
     # Antes isso derrubava a tentativa inteira (e, com 3 tentativas seguidas assim, o ciclo do painel ficava sem publicar).
     # Agora acha o elemento de novo e repete o clique/digitação (até _STALE_TENTATIVAS vezes) antes de desistir.
+    # Tamanho em que os XPaths absolutos foram calibrados (ver _start_driver).
+    _JANELA_CALIBRADA = (945, 1060)
+
     _STALE_TENTATIVAS = 4
 
     def _click(self, xpath, timeout=20):
