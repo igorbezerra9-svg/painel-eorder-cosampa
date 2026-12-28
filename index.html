@@ -480,6 +480,10 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c1.8.8 3 2.6 3 5.6"/></svg> Equipes
   </button>
+  <button title="Visão Enel" id="tab-enel" onclick="setTab('enel')"
+    style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Visão Enel
+  </button>
   <button title="Painéis" id="tab-paineis" onclick="setTab('paineis')"
     style="padding:10px 20px;border:none;border-bottom:3px solid transparent;background:transparent;color:#8097b8;font-size:13px;font-weight:500;cursor:pointer;">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Painéis
@@ -490,6 +494,23 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
 <div id="paineis-section" class="tab-section" style="display:none;width:100%;box-sizing:border-box;">
   <iframe id="paineis-frame" title="Central de Painéis" data-src="/?embed=1&amp;atual=painel-eorder-cosampa"
     style="display:block;width:100%;height:calc(100vh - 124px);min-height:560px;border:0;"></iframe>
+</div>
+
+<!-- ══ VISÃO ENEL ══ -->
+<div id="enel-section" class="tab-section" style="display:none;width:100%;box-sizing:border-box;">
+  <style>
+    .enel-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+    .enel-t th,.enel-t td{padding:6px 8px;border-bottom:1px solid #e3e8ef;text-align:right;white-space:nowrap}
+    .enel-t th{font-size:11px;text-transform:uppercase;color:#66768c}
+    .enel-t td:first-child,.enel-t th:first-child{text-align:left}
+  </style>
+  <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+    <span style="font-size:11px;color:var(--gray-400);font-weight:700;text-transform:uppercase;letter-spacing:1px;">Mês:</span>
+    <select id="enel-mes" class="pg-multisel-btn"></select>
+    <span style="font-size:11px;color:var(--gray-400);font-weight:700;text-transform:uppercase;letter-spacing:1px;">Até o dia:</span>
+    <select id="enel-dia" class="pg-multisel-btn"></select>
+  </div>
+  <div id="enel-corpo"></div>
 </div>
 
 <!-- ══ PAINEL GERENCIAL ══ -->
@@ -2756,7 +2777,8 @@ function setTab(tab) {
   document.getElementById('controle-section').style.display = tab === 'controle' ? 'block' : 'none';
   document.getElementById('equipes-section').style.display = tab === 'equipes' ? 'block' : 'none';
   document.getElementById('paineis-section').style.display = tab === 'paineis' ? 'block' : 'none';
-  ['painel','execucao','operacional','comercial','prazo','acomp','controle','plc','equipes','paineis'].forEach(t => {
+  document.getElementById('enel-section').style.display = tab === 'enel' ? 'block' : 'none';
+  ['painel','execucao','operacional','comercial','prazo','acomp','controle','plc','equipes','paineis','enel'].forEach(t => {
     const on = t === tab;
     const btn = document.getElementById('tab-' + t);
     btn.style.color = on ? '#e8a020' : '#8097b8';
@@ -2772,10 +2794,11 @@ function setTab(tab) {
   if (tab === 'plc') { plcCarregar(); sdjCarregar(); }
   if (tab === 'controle') controleCarregar();
   if (tab === 'equipes') eqsupRenderAba();
+  if (tab === 'enel') enelCarregar();
   // Painéis: carrega a Central só no primeiro clique; Baixar e "Atualizado" não fazem sentido aqui.
-  const emPaineis = tab === 'paineis';
+  const emPaineis = tab === 'paineis' || tab === 'enel';
   const quadro = document.getElementById('paineis-frame');
-  if (emPaineis && !quadro.src) quadro.src = quadro.dataset.src;
+  if (tab === 'paineis' && !quadro.src) quadro.src = quadro.dataset.src;
   document.querySelector('[onclick="baixarArquivoAtual()"]').style.visibility = emPaineis ? 'hidden' : '';
   document.getElementById('topo-atualizado').style.visibility = emPaineis ? 'hidden' : '';
   atualizarIndicadorTopo();
@@ -10495,6 +10518,117 @@ setInterval(verificarAtualizacoes, 120000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) verificarAtualizacoes();
 });
+</script>
+<!-- ══ VISÃO ENEL: e-order contado como a Enel conta, lado a lado com o informe ══ -->
+<script>
+(function(){
+  const TIPOS = new Set(['ACB','ACM','ACT','AMC','AQM','CP0','DCM','EXR','EXU','IMB','IMR','LBT','LNA','MGD','MLD','MMI','MML','NCR','NCU','PRO','SDJ','SEE','SEM','SRL','STB','VIR','VIU','VPC']);
+  const CENTROS = {
+    'JUAZEIRO DO NORTE':['JUAZEIRO DO NORTE','BARBALHA','CARIRIACU','GRANJEIRO','JARDIM'],
+    'CRATO':['CRATO','ALTANEIRA','FARIAS BRITO','NOVA OLINDA','SANTANA DO CARIRI'],
+    'MILAGRES':['MILAGRES','ABAIARA','AURORA','BARRO','BREJO SANTO','JATI','MAURITI','MISSAO VELHA','PENAFORTE','PORTEIRAS'],
+    'CAMPOS SALES':['CAMPOS SALES','AIUABA','ANTONINA DO NORTE','ARARIPE','ASSARE','POTENGI','SABOEIRO','SALITRE','TARRAFAS']
+  };
+  const MUNI = {}; Object.entries(CENTROS).forEach(([c,l]) => l.forEach(m => MUNI[m] = c));
+  const META = 0.1226; // meta 2026 do informe (Sul e centros)
+  const URL_ENEL = 'https://igorbezerra9-svg.github.io/improdutivas-sul/dados.json';
+  let enel = null, pedido = 0;
+
+  const sem = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const num = n => n.toLocaleString('pt-BR');
+  const pct = (i,t) => t ? (i/t*100).toFixed(2).replace('.',',') + '%' : '—';
+  const cor = (i,t) => !t ? '' : (i/t > META ? 'color:#c62828;font-weight:700' : 'color:#1b7f4b;font-weight:700');
+  const br = d => d.split('-').reverse().join('/');
+  const $ = id => document.getElementById(id);
+
+  async function carregarEnel(){
+    if (enel) return enel;
+    try { const r = await fetch(URL_ENEL, {cache:'no-store'}); if (r.ok) enel = await r.json(); } catch(e) { console.warn('Informe da Enel indisponível', e); }
+    return enel;
+  }
+
+  // Uma linha por VISITA (OS + dia); ligação feita já na vistoria (LBTVI2) vale 2, como no informe.
+  function visitas(registros){
+    const m = new Map(); let semOS = 0;
+    registros.forEach(r => {
+      const cod = String(r[' Tipo de Serviço'] || r['Tipo Remessa WIN'] || '').trim().toUpperCase().split(' ')[0];
+      if (!/^(OUT|NOV)/.test(cod) || !TIPOS.has(cod.slice(3))) return;
+      const cl = opClassificar(r);
+      if (cl !== 'PRODUTIVO' && cl !== 'IMPRODUTIVO') return;
+      const os = String(r['Numero de Serviço'] || '').trim().replace(/^0+/,'') || ('sem' + (semOS++));
+      const k = os + '|' + r.__data, atual = m.get(k);
+      if (!atual || _opParseDataExec(r) >= _opParseDataExec(atual.r)) m.set(k, {r, cl});
+    });
+    return Array.from(m.values()).map(({r, cl}) => ({
+      dia: r.__data, uo: MUNI[sem(r['Município'])] || 'OUTROS', equipe: r['Recurso/Equipe'] || '(sem equipe)',
+      t: String(r['Resultado'] || '').startsWith('LBTVI2') ? 2 : 1, i: cl === 'IMPRODUTIVO' ? 1 : 0
+    }));
+  }
+  const soma = l => l.reduce((s,x) => { s.t += x.t; s.i += x.i; return s; }, {t:0, i:0});
+
+  function linha(nome, a, b, forte){
+    const dif = a.t && b.t ? ((a.i/a.t - b.i/b.t) * 100) : null;
+    return `<tr${forte ? ' style="background:rgba(13,27,42,.06);font-weight:700"' : ''}><td>${esc(nome)}</td>
+      <td>${num(a.t)}</td><td>${num(a.i)}</td><td style="${cor(a.i,a.t)}">${pct(a.i,a.t)}</td>
+      <td>${b.t ? num(b.t) : '—'}</td><td>${b.t ? num(b.i) : '—'}</td><td style="${cor(b.i,b.t)}">${pct(b.i,b.t)}</td>
+      <td>${dif == null ? '—' : (dif > 0 ? '+' : '') + dif.toFixed(2).replace('.',',') + ' p.p.'}</td></tr>`;
+  }
+  const cab = primeira => `<thead><tr><th rowspan="2">${primeira}</th><th colspan="3">e-order (como a Enel conta)</th><th colspan="3">Informe da Enel</th><th rowspan="2">Diferença</th></tr>
+    <tr><th>Ordens</th><th>Improd.</th><th>%</th><th>Ordens</th><th>Improd.</th><th>%</th></tr></thead>`;
+
+  window.enelCarregar = async function(){
+    const meu = ++pedido;
+    const selMes = $('enel-mes'), selDia = $('enel-dia'), corpo = $('enel-corpo');
+    if (!selMes.options.length) {
+      const meses = opMesesDisponiveis();
+      selMes.innerHTML = meses.map(m => `<option value="${m.key}">${m.key.split('-').reverse().join('/')}</option>`).join('');
+      selMes.value = meses[meses.length-1].key;
+      selMes.onchange = () => { selDia.dataset.manual = ''; window.enelCarregar(); };
+      selDia.onchange = () => { selDia.dataset.manual = '1'; window.enelCarregar(); };
+    }
+    const mes = selMes.value;
+    corpo.innerHTML = '<p style="color:var(--gray-400)">Carregando…</p>';
+    const [registros, dados] = await Promise.all([opFetchMes(mes), carregarEnel()]);
+    if (meu !== pedido) return;
+
+    const brutas = visitas(registros), todas = brutas.filter(x => x.uo !== 'OUTROS');
+    const informe = dados && dados.meses && dados.meses[mes];
+    const linhasEnel = informe ? informe.rows.map(r => ({ dia:r.dia, uo:r.uo, t:1, i:r.improd })) : [];
+    const fimEnel = linhasEnel.reduce((m,x) => x.dia > m ? x.dia : m, '');
+    const dias = [...new Set(todas.map(x => x.dia).concat(linhasEnel.map(x => x.dia)))].sort();
+    if (!dias.length) { corpo.innerHTML = '<p>Sem dados para este mês.</p>'; return; }
+
+    // Sem escolha manual, compara até o último dia que o informe cobre.
+    let ate = selDia.dataset.manual ? selDia.value : (fimEnel || dias[dias.length-1]);
+    if (!dias.includes(ate)) ate = dias[dias.length-1];
+    selDia.innerHTML = dias.map(d => `<option value="${d}">${br(d)}</option>`).join('');
+    selDia.value = ate;
+
+    const eo = todas.filter(x => x.dia <= ate), en = linhasEnel.filter(x => x.dia <= ate);
+    const aviso = !informe ? 'Não há informe da Enel deste mês no painel de improdutivas. Mostrando só o e-order.'
+      : ate > fimEnel ? `Atenção: o informe da Enel vai só até ${br(fimEnel)}; o e-order está até ${br(ate)}.`
+      : `Os dois lados de 01 até ${br(ate)}. Informe importado: ${esc(informe.arquivo)}.`;
+
+    const nomes = Object.keys(CENTROS);
+    const fora = soma(brutas.filter(x => x.uo === 'OUTROS' && x.dia <= ate)).t;
+    
+    const porCentro = linha('SUL', soma(eo), soma(en), true) +
+      nomes.map(c => linha(c, soma(eo.filter(x => x.uo === c)), soma(en.filter(x => x.uo === c)))).join('');
+    const porDia = dias.filter(d => d <= ate).reverse().map(d => linha(br(d), soma(eo.filter(x => x.dia === d)), soma(en.filter(x => x.dia === d)))).join('');
+    const eqs = new Map(); eo.forEach(x => { const s = eqs.get(x.equipe) || {t:0,i:0,uo:x.uo}; s.t += x.t; s.i += x.i; eqs.set(x.equipe, s); });
+    const porEquipe = [...eqs].sort((a,b) => b[1].i - a[1].i).map(([e,s]) =>
+      `<tr><td>${esc(e)}</td><td>${esc(s.uo)}</td><td>${num(s.t)}</td><td>${num(s.i)}</td><td style="${cor(s.i,s.t)}">${pct(s.i,s.t)}</td></tr>`).join('');
+
+    const card = (titulo, html) => `<div style="background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(13,27,42,.08);overflow:auto;max-height:520px;color:#1b2e45">
+      <div style="font-weight:800;margin-bottom:10px">${titulo}</div>${html}</div>`;
+    corpo.innerHTML = `<p style="font-size:13px;color:${ate > fimEnel || !informe ? '#c62828' : 'var(--gray-400)'};margin:0 0 12px">${aviso}${fora ? ` ${num(fora)} ordens de municípios fora do Sul ficaram de fora.` : ''}</p>` +
+      card('Por centro de serviço · meta ' + pct(META,1), `<table class="enel-t">${cab('Centro')}<tbody>${porCentro}</tbody></table>`) +
+      card('Por dia · Sul', `<table class="enel-t">${cab('Dia')}<tbody>${porDia}</tbody></table>`) +
+      card('Por equipe · só e-order (o informe não traz o código da equipe)',
+        `<table class="enel-t"><thead><tr><th>Equipe</th><th>Centro</th><th>Ordens</th><th>Improd.</th><th>%</th></tr></thead><tbody>${porEquipe}</tbody></table>`);
+  };
+})();
 </script>
 </body>
 </html>
