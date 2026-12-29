@@ -359,7 +359,7 @@ def main():
     finally:
         watchdog.cancel()
 
-    log("=== Rodada automática concluída ===")
+    log(f"=== Rodada automática concluída — parte {parte} ===")
 
 
 if __name__ == "__main__":
