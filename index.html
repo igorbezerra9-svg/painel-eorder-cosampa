@@ -10591,9 +10591,45 @@ document.addEventListener('visibilitychange', () => {
     [/ROUBAD/, 'Rede roubada'], [/NAO PERMIT/, 'Cliente não permite'],
     [/DEFEITO|DEFT|PADRAO|COM DT/, 'Defeito técnico']
   ];
-  const F = {uo:'', motivo:'', tipo:'', equipe:'', muni:''};
-  const NOMES = {uo:'Centro', motivo:'Motivo', tipo:'Serviço', equipe:'Equipe', muni:'Município'};
-  let DADOS = null, pedido = 0, ordem = {col:'i', asc:false};
+  const F = {uo:'', motivo:'', tipo:'', elet:'', equipe:'', muni:''};
+  const NOMES = {uo:'Centro', motivo:'Motivo', tipo:'Serviço', elet:'Eletricista', equipe:'Equipe', muni:'Município'};
+  let DADOS = null, pedido = 0, ordem = {col:'i', asc:false}, ordemEl = {col:'i', asc:false};
+  let informe = null;
+  const SEM_NOME = '(sem eletricista)';
+
+  // O e-order só traz a equipe. O nome do eletricista vem do informe da Enel (mesmo arquivo do painel de improdutivas).
+  async function carregarInforme(){
+    if (informe) return informe;
+    try { const r = await fetch('https://igorbezerra9-svg.github.io/improdutivas-sul/dados.json', {cache:'no-store'}); if (r.ok) informe = await r.json(); }
+    catch(e) { console.warn('Informe indisponível', e); }
+    return informe;
+  }
+  // Vale o que o informe diz para a OS naquele dia, inclusive "sem eletricista".
+  // Ordem que ainda não está no informe: leva o nome só se ele responde pela maioria das ordens da equipe.
+  function nomear(lista, dados){
+    const porOS = new Map();
+    Object.values((dados && dados.meses) || {}).forEach(m => m.rows.forEach(r => {
+      const nome = r.eletricista && !/^\(SEM/i.test(r.eletricista) ? r.eletricista : '';
+      porOS.set(String(r.os).replace(/^0+/,'') + '|' + r.dia, nome);
+    }));
+    const porEquipe = new Map();
+    lista.forEach(x => {
+      const k = x.os.replace(/^0+/,'') + '|' + x.dia;
+      x.noInforme = porOS.has(k);
+      if (!x.noInforme) return;
+      x.elet = porOS.get(k);
+      const e = porEquipe.get(x.equipe) || porEquipe.set(x.equipe, {total:0, nomes:new Map()}).get(x.equipe);
+      e.total++;
+      if (x.elet) e.nomes.set(x.elet, (e.nomes.get(x.elet) || 0) + 1);
+    });
+    lista.forEach(x => {
+      if (!x.noInforme) {
+        const e = porEquipe.get(x.equipe), top = e && [...e.nomes].sort((a,b) => b[1] - a[1])[0];
+        x.elet = top && top[1] / e.total > 0.5 ? top[0] : '';
+      }
+      if (!x.elet) x.elet = SEM_NOME + ' ' + x.equipe;
+    });
+  }
 
   const sem = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10687,10 +10723,18 @@ document.addEventListener('visibilitychange', () => {
     const tabEq = `<table><thead><tr>${th('equipe','Equipe')}${th('sup','Supervisor')}${th('uo','Centro')}${th('t','Ordens')}${th('i','Improd.')}${th('p','%')}${th('motivo','Principal motivo')}</tr></thead><tbody>` +
       eqs.map(e => `<tr data-f="equipe" data-v="${esc(e.equipe)}" class="clic${F.equipe === e.equipe ? ' sel' : ''}"><td><b>${esc(e.equipe)}</b></td><td>${esc(e.sup)}</td><td>${esc(e.uo)}</td><td>${num(e.t)}</td><td>${num(e.i)}</td><td><span class="selo ${tom(e.p)}">${fpct(e.p)}</span></td><td>${esc(e.motivo)}</td></tr>`).join('') + '</tbody></table>';
 
+    const els = agrupa(comMotivo(atual, 'elet'), 'elet').map(([k,v]) => {
+      const x = soma(v), maisComum = (l, c) => { const g = agrupa(l, c).sort((a,b) => b[1].length - a[1].length)[0]; return g ? g[0] : '—'; };
+      return {elet:k, equipe:maisComum(v,'equipe'), sup:maisComum(v,'sup'), uo:maisComum(v,'uo'), t:x.t, i:x.i, p:taxa(x), motivo:maisComum(v.filter(y => y.i),'motivo')}; });
+    els.sort((a,b) => { const x = a[ordemEl.col], y = b[ordemEl.col]; const r = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR'); return ordemEl.asc ? r : -r; });
+    const thEl = (c, n) => `<th data-orde="${c}">${n}${ordemEl.col === c ? (ordemEl.asc ? ' ▲' : ' ▼') : ''}</th>`;
+    const tabEl = `<table><thead><tr>${thEl('elet','Eletricista')}${thEl('equipe','Equipe')}${thEl('sup','Supervisor')}${thEl('uo','Centro')}${thEl('t','Ordens')}${thEl('i','Improd.')}${thEl('p','%')}${thEl('motivo','Principal motivo')}</tr></thead><tbody>` +
+      els.map(e => `<tr data-f="elet" data-v="${esc(e.elet)}" class="clic${F.elet === e.elet ? ' sel' : ''}"><td><b>${esc(e.elet)}</b></td><td>${esc(e.equipe)}</td><td>${esc(e.sup)}</td><td>${esc(e.uo)}</td><td>${num(e.t)}</td><td>${num(e.i)}</td><td><span class="selo ${tom(e.p)}">${fpct(e.p)}</span></td><td>${esc(e.motivo)}</td></tr>`).join('') + '</tbody></table>';
+
     const lista = comMotivo(atual, null).filter(x => x.i).sort((a,b) => b.dia.localeCompare(a.dia));
     DADOS.lista = lista;
-    const tabOs = `<table><thead><tr><th>Data</th><th>OS</th><th>Cliente</th><th>Município</th><th>Equipe</th><th>Serviço</th><th>Motivo</th><th>Retorno</th></tr></thead><tbody>` +
-      lista.slice(0, 300).map(x => `<tr><td>${br(x.dia)}</td><td>${esc(x.os)}</td><td>${esc(x.cliente)}</td><td>${esc(x.muni)}</td><td>${esc(x.equipe)}</td><td>${esc(x.tipo)}</td><td>${esc(x.motivo)}</td><td>${esc(x.retorno)}</td></tr>`).join('') + '</tbody></table>';
+    const tabOs = `<table><thead><tr><th>Data</th><th>OS</th><th>Cliente</th><th>Município</th><th>Eletricista</th><th>Equipe</th><th>Serviço</th><th>Motivo</th><th>Retorno</th></tr></thead><tbody>` +
+      lista.slice(0, 300).map(x => `<tr><td>${br(x.dia)}</td><td>${esc(x.os)}</td><td>${esc(x.cliente)}</td><td>${esc(x.muni)}</td><td>${esc(x.elet)}</td><td>${esc(x.equipe)}</td><td>${esc(x.tipo)}</td><td>${esc(x.motivo)}</td><td>${esc(x.retorno)}</td></tr>`).join('') + '</tbody></table>';
 
     const card = (t, sub, html, cls) => `<section class="card ${cls || ''}"><h3>${t}</h3><p>${sub}</p>${html}</section>`;
     $('enel-corpo').innerHTML = (chips ? `<div class="chips">${chips}</div>` : '') + kpis +
@@ -10699,14 +10743,16 @@ document.addEventListener('visibilitychange', () => {
       '<h2>Principais ofensores</h2><div class="grade">' +
         card('Motivos', 'Quantidade e participação no total de improdutivas. Clique para filtrar.', barras('motivo', atual)) +
         card('Serviços', 'Improdutivas e % do próprio serviço.', barras('tipo', atual)) +
+        card('Eletricistas', 'Os 10 com mais improdutivas e o % de cada um.', barras('elet', atual)) +
         card('Equipes', 'As 10 com mais improdutivas e o % de cada uma.', barras('equipe', atual)) +
         card('Municípios', 'Os 10 com mais improdutivas e o % de cada um.', barras('muni', atual)) + '</div>' +
+      card('Todos os eletricistas', 'Clique no título para ordenar ou no nome para filtrar o painel. O nome vem do informe da Enel; onde a Enel não informa o nome, aparece “(sem eletricista)” com a equipe. Ordens que ainda não estão no informe levam o eletricista que responde pela maioria das ordens da equipe.', `<div class="rolagem">${tabEl}</div>`) +
       card('Todas as equipes', 'Clique no título para ordenar ou na equipe para filtrar o painel.', `<div class="rolagem">${tabEq}</div>`) +
       card('Ordens improdutivas', `${num(lista.length)} no filtro${lista.length > 300 ? ' · mostrando as 300 mais recentes (o CSV leva todas)' : ''}. <button class="chip" id="enel-csv">⬇ Baixar CSV</button>`, `<div class="rolagem">${tabOs}</div>`);
   }
 
   function baixarCsv(){
-    const cols = [['dia','Data'],['os','OS'],['cliente','Cliente'],['uo','Centro'],['muni','Município'],['equipe','Equipe'],['sup','Supervisor'],['tipo','Serviço'],['motivo','Motivo'],['retorno','Retorno']];
+    const cols = [['dia','Data'],['os','OS'],['cliente','Cliente'],['uo','Centro'],['muni','Município'],['elet','Eletricista'],['equipe','Equipe'],['sup','Supervisor'],['tipo','Serviço'],['motivo','Motivo'],['retorno','Retorno']];
     const q = v => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; };
     const txt = [cols.map(c => q(c[1])).join(';')].concat(DADOS.lista.map(x => cols.map(c => q(c[0] === 'dia' ? br(x.dia) : x[c[0]])).join(';'))).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + txt], {type:'text/csv;charset=utf-8'}));
@@ -10717,6 +10763,8 @@ document.addEventListener('visibilitychange', () => {
     if (e.target.id === 'enel-csv') return baixarCsv();
     const o = e.target.closest('[data-ord]');
     if (o) { const c = o.dataset.ord; ordem = {col:c, asc: ordem.col === c ? !ordem.asc : ['equipe','sup','uo','motivo'].includes(c)}; return desenhar(); }
+    const oe = e.target.closest('[data-orde]');
+    if (oe) { const c = oe.dataset.orde; ordemEl = {col:c, asc: ordemEl.col === c ? !ordemEl.asc : ['elet','equipe','sup','uo','motivo'].includes(c)}; return desenhar(); }
     const f = e.target.closest('[data-f]');
     if (f) { F[f.dataset.f] = F[f.dataset.f] === f.dataset.v ? '' : f.dataset.v; desenhar(); }
   });
@@ -10733,9 +10781,11 @@ document.addEventListener('visibilitychange', () => {
     }
     const mes = selMes.value, mesAnt = meses[meses.indexOf(mes) - 1];
     if (!DADOS || DADOS.mes !== mes) $('enel-corpo').innerHTML = '<p class="vazio">Carregando…</p>';
-    const [reg, regAnt] = await Promise.all([opFetchMes(mes), mesAnt ? opFetchMes(mesAnt) : []]);
+    const [reg, regAnt, inf] = await Promise.all([opFetchMes(mes), mesAnt ? opFetchMes(mesAnt) : [], carregarInforme()]);
     if (meu !== pedido) return;
     const todas = visitas(reg), dias = [...new Set(todas.map(x => x.dia))].sort();
+    const anteriores = mesAnt ? visitas(regAnt) : [];
+    nomear(anteriores.concat(todas), inf);
     if (!dias.length) { DADOS = null; $('enel-corpo').innerHTML = '<p class="vazio">Sem dados para este mês.</p>'; return; }
     let de = dias.includes(selDe.value) ? selDe.value : dias[0], ate = dias.includes(selAte.value) ? selAte.value : dias[dias.length-1];
     if (de > ate) de = dias[0];
@@ -10744,7 +10794,7 @@ document.addEventListener('visibilitychange', () => {
     const d1 = de.slice(8), d2 = ate.slice(8);
     DADOS = { mes, de, ate, dias: dias.filter(d => d >= de && d <= ate),
       atual: todas.filter(x => x.dia >= de && x.dia <= ate),
-      anterior: mesAnt ? visitas(regAnt).filter(x => x.dia.slice(8) >= d1 && x.dia.slice(8) <= d2) : [],
+      anterior: mesAnt ? anteriores.filter(x => x.dia.slice(8) >= d1 && x.dia.slice(8) <= d2) : [],
       rotuloAnt: mesAnt ? `${d1} a ${d2}/${mesAnt.slice(5)}` : 'sem mês anterior' };
     desenhar();
   };
