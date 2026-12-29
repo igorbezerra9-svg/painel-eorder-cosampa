@@ -247,10 +247,31 @@ def baixar_centro_extra(centro, acesso, download_dir, data_str):
         _fechar(bot)
 
 
+PARTES = ("ambas", "execucao", "tdc")
+
+
+def _parte_pedida():
+    """Qual metade da rodada rodar: --parte=execucao | tdc | ambas.
+
+    Sem argumento, "ambas" -- a rodada de sempre. Nome errado NAO vira
+    "ambas" em silencio: isso faria o cron do TdC rodar a Execucao junto e
+    duas Execucoes se atropelariam sem ninguem notar.
+    """
+    for a in sys.argv[1:]:
+        if a.startswith("--parte="):
+            p = a.split("=", 1)[1].strip().lower()
+            if p not in PARTES:
+                log(f"❌ --parte={p} não existe. Use: {', '.join(PARTES)}")
+                sys.exit(2)
+            return p
+    return "ambas"
+
+
 def main():
     cred = carregar_credenciais()
     download_dir = cred.get("download_dir") or os.path.join(os.path.expanduser("~"), "Downloads")
     modo = str(cred.get("modo", "1"))
+    parte = _parte_pedida()
     agora = datetime.now()
     data_str = agora.strftime("%d/%m/%Y")
 
@@ -264,10 +285,14 @@ def main():
     log(
         f"=== Rodada automática iniciada — {agora.strftime('%d/%m/%Y %H:%M:%S')} — data busca: {data_str}"
         + (f" (+ reconsulta de ontem {data_str_ontem})" if data_str_ontem else "")
-        + f" — modo {modo} ==="
+        + f" — modo {modo} — parte {parte} ==="
     )
 
     extras = centros_extras_de(cred)
+    if parte == "tdc":
+        # Centro extra e Execucao de outro centro: nao e assunto do TdC.
+        # Zerado ANTES do watchdog, que mede o limite por numero de extras.
+        extras = []
     if extras:
         log(f"Centros extras nesta rodada, depois do Sul: {', '.join(extras)}")
     limite_watchdog = min(
@@ -279,22 +304,27 @@ def main():
     watchdog.start()
     try:
         if modo == "2":
-            acesso1 = cred["acesso1"]
-            acesso2 = cred["acesso2"]
-            bot1 = EOrderExecucaoBot(lambda m: log(f"[Execução] {m}"), download_dir, minimizado=False)
-            bot2 = EOrderExecucaoBot(lambda m: log(f"[TdC] {m}"), download_dir, minimizado=False)
-
-            t1 = threading.Thread(
-                target=bot1.executar,
-                args=(acesso1["usuario"], acesso1["senha"], data_str, data_str_ontem, data_alvo_ontem),
-            )
-            t2 = threading.Thread(target=bot2.executar_tdc, args=(acesso2["usuario"], acesso2["senha"]))
-            t1.start()
-            t2.start()
-            t1.join()
-            t2.join()
-            _fechar(bot1)
-            _fechar(bot2)
+            tarefas = []
+            if parte in ("ambas", "execucao"):
+                acesso1 = cred["acesso1"]
+                bot1 = EOrderExecucaoBot(lambda m: log(f"[Execução] {m}"), download_dir, minimizado=False)
+                tarefas.append((bot1, threading.Thread(
+                    target=bot1.executar,
+                    args=(acesso1["usuario"], acesso1["senha"], data_str, data_str_ontem, data_alvo_ontem),
+                )))
+            if parte in ("ambas", "tdc"):
+                acesso2 = cred["acesso2"]
+                bot2 = EOrderExecucaoBot(lambda m: log(f"[TdC] {m}"), download_dir, minimizado=False)
+                tarefas.append((bot2, threading.Thread(
+                    target=bot2.executar_tdc,
+                    args=(acesso2["usuario"], acesso2["senha"]),
+                )))
+            for _, t in tarefas:
+                t.start()
+            for _, t in tarefas:
+                t.join()
+            for b, _ in tarefas:
+                _fechar(b)
         else:
             acesso1 = cred["acesso1"]
             bot = EOrderExecucaoBot(lambda m: log(f"[Único] {m}"), download_dir, minimizado=False)
