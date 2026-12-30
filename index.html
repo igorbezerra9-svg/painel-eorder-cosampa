@@ -560,9 +560,6 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
     #enel-section .filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(13,27,42,.07);padding:12px 16px;margin-bottom:12px}
     #enel-section .filtros label{display:flex;flex-direction:column;gap:3px;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#66768c;font-weight:700;min-width:0}
     #enel-section .filtros select{border:1px solid #d5dce7;border-radius:8px;padding:6px 8px;font-size:12px;font-weight:600;color:#1b2e45;background:#fff;max-width:230px}
-    #enel-section .seg{display:flex;border:1px solid #d5dce7;border-radius:8px;overflow:hidden}
-    #enel-section .seg button{border:0;background:#fff;padding:7px 11px;font-size:12px;font-weight:700;color:#66768c;cursor:pointer}
-    #enel-section .seg button.sel{background:#0d1b2a;color:#fff}
     #enel-section .dia.clic{cursor:pointer}
     #enel-section .dia.clic:hover,#enel-section .dia.sel{background:#fff4df;border-radius:8px}
     #enel-section .dia em{font-size:10px;line-height:14px;height:14px;white-space:nowrap}
@@ -10596,17 +10593,7 @@ document.addEventListener('visibilitychange', () => {
     'MILAGRES':['MILAGRES','ABAIARA','AURORA','BARRO','BREJO SANTO','JATI','MAURITI','MISSAO VELHA','PENAFORTE','PORTEIRAS'],
     'CAMPOS SALES':['CAMPOS SALES','AIUABA','ANTONINA DO NORTE','ARARIPE','ASSARE','POTENGI','SABOEIRO','SALITRE','TARRAFAS']
   };
-  // Duas divisões: a do informe (Crato é unidade própria) e a nossa, por centro de serviço (Crato dentro de Juazeiro).
-  const CENTROS_CS = {
-    'JUAZEIRO DO NORTE': CENTROS['JUAZEIRO DO NORTE'].concat(CENTROS['CRATO']),
-    'MILAGRES': CENTROS['MILAGRES'],
-    'CAMPOS SALES': CENTROS['CAMPOS SALES']
-  };
-  const mapaMuni = divisao => { const o = {}; Object.entries(divisao).forEach(([c,l]) => l.forEach(m => o[m] = c)); return o; };
-  const DIVISOES = { cs:{centros:CENTROS_CS, muni:mapaMuni(CENTROS_CS)}, enel:{centros:CENTROS, muni:mapaMuni(CENTROS)} };
-  let divisao = localStorage.getItem('enelDivisao') === 'enel' ? 'enel' : 'cs';
-  const centroDe = m => DIVISOES[divisao].muni[m] || '';
-  const MUNI = DIVISOES.enel.muni;   // as duas cobrem os mesmos municípios
+  const centroDe = m => MUNI[m] || '';
   let hist = new Map(), anoTodo = false;
   const META = 0.1226;
   // Motivos com os mesmos nomes do informe. A ordem importa: vale a primeira regra que casar.
@@ -10816,8 +10803,7 @@ document.addEventListener('visibilitychange', () => {
         .filter(Boolean).sort((a,b) => a.localeCompare(b, 'pt-BR'));
       return `<label>${nome}<select data-sel="${k}"><option value="">Todos</option>${vals.map(v => `<option value="${esc(v)}"${F[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
     };
-    const bt = (d, nome, dica) => `<button type="button" data-divisao="${d}" class="${divisao === d ? 'sel' : ''}" title="${dica}">${nome}</button>`;
-    return `<div class="filtros"><label>Divisão<span class="seg">${bt('cs','Centro de serviço','Crato, Nova Olinda, Altaneira, Santana e Farias Brito dentro de Juazeiro')}${bt('enel','Como a Enel','Crato separado de Juazeiro')}</span></label>` +
+    return '<div class="filtros">' +
       lista('uo','Centro') + lista('muni','Município') + lista('motivo','Motivo') + lista('tipo','Serviço') + lista('equipe','Equipe') + lista('elet','Eletricista') + '</div>';
   }
 
@@ -10838,7 +10824,7 @@ document.addEventListener('visibilitychange', () => {
       ${F.motivo ? `<div class="kpi"><span>Das improdutivas</span><strong>${fpct(taxa({t: soma(atual.filter(x => passa(x, 'motivo'))).i, i: s.i}))}</strong><em>são por este motivo</em></div>` : `<div class="kpi ${acima ? 'ruim' : 'bom'}"><span>Acima da meta</span><strong>${num(acima)}</strong><em>${acima ? 'improdutivas a mais que o permitido' : 'dentro da meta'}</em></div>`}
       <div class="kpi ${delta == null ? '' : delta > 0 ? 'ruim' : 'bom'}"><span>Vs mês anterior</span><strong>${delta == null ? '—' : (delta > 0 ? '▲ +' : '▼ ') + delta.toFixed(2).replace('.',',') + ' p.p.'}</strong><em>${rotuloAnt}: ${fpct(pa)}</em></div></div>`;
 
-    const centros = Object.keys(DIVISOES[divisao].centros).map(c => {
+    const centros = Object.keys(CENTROS).map(c => {
       const v = soma(comMotivo(atual, 'uo').filter(x => x.uo === c)), q = taxa(v);
       return `<div class="centro ${tom(q)}${F.uo === c ? ' sel' : ''}" data-f="uo" data-v="${c}"><span>${c}</span><strong>${fpct(q)}</strong>
         <div class="trilho"><div class="cheio" style="width:${Math.min(100, (q || 0) / 0.30 * 100)}%"></div><i style="left:${META / 0.30 * 100}%"></i></div>
@@ -10902,8 +10888,6 @@ document.addEventListener('visibilitychange', () => {
     if (e.target.id === 'enel-csv') return baixarCsv();
     if (e.target.id === 'enel-limpar') { Object.keys(F).forEach(k => F[k] = ''); return desenhar(); }
     if (e.target.id === 'enel-ano') { anoTodo = !anoTodo; desenhar(); return carregarHistorico(informe); }
-    const dv = e.target.closest('[data-divisao]');
-    if (dv) { divisao = dv.dataset.divisao; localStorage.setItem('enelDivisao', divisao); F.uo = ''; return desenhar(); }
     const mm = e.target.closest('[data-mes]');
     if (mm) { const sm = $('enel-mes'); sm.value = mm.dataset.mes; return sm.onchange(); }
     const sm = e.target.closest('[data-de]');
