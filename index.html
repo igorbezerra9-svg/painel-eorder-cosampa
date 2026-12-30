@@ -557,6 +557,21 @@ select:focus,input[type=text]:focus{border-color:var(--ring)!important;outline:n
     #enel-section .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
     #enel-section .chip{border:1px solid #d5dce7;background:#fff;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:700;color:#1b2e45;cursor:pointer}
     #enel-section .vazio{color:#66768c;font-size:13px}
+    #enel-section .filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(13,27,42,.07);padding:12px 16px;margin-bottom:12px}
+    #enel-section .filtros label{display:flex;flex-direction:column;gap:3px;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#66768c;font-weight:700;min-width:0}
+    #enel-section .filtros select{border:1px solid #d5dce7;border-radius:8px;padding:6px 8px;font-size:12px;font-weight:600;color:#1b2e45;background:#fff;max-width:230px}
+    #enel-section .seg{display:flex;border:1px solid #d5dce7;border-radius:8px;overflow:hidden}
+    #enel-section .seg button{border:0;background:#fff;padding:7px 11px;font-size:12px;font-weight:700;color:#66768c;cursor:pointer}
+    #enel-section .seg button.sel{background:#0d1b2a;color:#fff}
+    #enel-section .dia.clic{cursor:pointer}
+    #enel-section .dia.clic:hover,#enel-section .dia.sel{background:#fff4df;border-radius:8px}
+    #enel-section .dia em{font-size:10px;line-height:14px;height:14px;white-space:nowrap}
+    #enel-section .calor td,#enel-section .calor th{text-align:center;cursor:default}
+    #enel-section .calor th:first-child,#enel-section .calor td:first-child{text-align:left;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  #enel-section .calor th{white-space:normal;letter-spacing:0;padding:6px 4px;font-size:9px}
+  #enel-section .calor td{padding:6px 4px}
+    #enel-section .calor td[data-t]{cursor:pointer;font-weight:700}
+    #enel-section .calor td[data-t]:hover,#enel-section .calor td.sel{outline:2px solid #0d1b2a;outline-offset:-2px}
   </style>
   <div class="topo">
     <div><h1>Improdutivas · Novas Ligações · Sul</h1><p>Calculado no e-order com as mesmas regras do relatório da Enel.</p></div>
@@ -10581,7 +10596,18 @@ document.addEventListener('visibilitychange', () => {
     'MILAGRES':['MILAGRES','ABAIARA','AURORA','BARRO','BREJO SANTO','JATI','MAURITI','MISSAO VELHA','PENAFORTE','PORTEIRAS'],
     'CAMPOS SALES':['CAMPOS SALES','AIUABA','ANTONINA DO NORTE','ARARIPE','ASSARE','POTENGI','SABOEIRO','SALITRE','TARRAFAS']
   };
-  const MUNI = {}; Object.entries(CENTROS).forEach(([c,l]) => l.forEach(m => MUNI[m] = c));
+  // Duas divisões: a do informe (Crato é unidade própria) e a nossa, por centro de serviço (Crato dentro de Juazeiro).
+  const CENTROS_CS = {
+    'JUAZEIRO DO NORTE': CENTROS['JUAZEIRO DO NORTE'].concat(CENTROS['CRATO']),
+    'MILAGRES': CENTROS['MILAGRES'],
+    'CAMPOS SALES': CENTROS['CAMPOS SALES']
+  };
+  const mapaMuni = divisao => { const o = {}; Object.entries(divisao).forEach(([c,l]) => l.forEach(m => o[m] = c)); return o; };
+  const DIVISOES = { cs:{centros:CENTROS_CS, muni:mapaMuni(CENTROS_CS)}, enel:{centros:CENTROS, muni:mapaMuni(CENTROS)} };
+  let divisao = localStorage.getItem('enelDivisao') === 'enel' ? 'enel' : 'cs';
+  const centroDe = m => DIVISOES[divisao].muni[m] || '';
+  const MUNI = DIVISOES.enel.muni;   // as duas cobrem os mesmos municípios
+  let hist = new Map(), anoTodo = false;
   const META = 0.1226;
   // Motivos com os mesmos nomes do informe. A ordem importa: vale a primeira regra que casar.
   const MOTIVOS = [
@@ -10663,7 +10689,7 @@ document.addEventListener('visibilitychange', () => {
     return Array.from(m.values()).map(({r, cl, cod, os}) => {
       const desc = String(r['Tipo Remessa WIN'] || '').split(' - ').slice(1).join(' - ').trim();
       const equipe = r['Recurso/Equipe'] || '(sem equipe)', i = cl === 'IMPRODUTIVO' ? 1 : 0;
-      return { dia:r.__data, os, uo: MUNI[sem(r['Município'])] || '', muni: sem(r['Município']), equipe,
+      return { dia:r.__data, os, uo: centroDe(sem(r['Município'])), muni: sem(r['Município']), equipe,
         sup: getSupervisor(r['Recurso/Equipe']) || '—', tipo: cod.slice(3) + (desc ? ' · ' + desc : ''),
         cliente: r['Cliente'] || '', motivo: i ? motivoDe(r) : '',
         retorno: i ? String(r['Nota Codificada'] || r['Resultado'] || '') : '',
@@ -10688,8 +10714,117 @@ document.addEventListener('visibilitychange', () => {
       <span class="val"><b>${num(d.i)}</b> <small>${dim === 'motivo' ? fpct(total ? d.i / total : null) : fpct(taxa(d))}</small></span></div>`).join('');
   }
 
+  const MESES_CURTO = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const rotuloMes = m => MESES_CURTO[+m.slice(5) - 1] + '/' + m.slice(2,4);
+  // 12 meses corridos: em janeiro o ano anterior continua à vista.
+  function meses12(){
+    const h = new Date();
+    return Array.from({length:12}, (_, i) => { const d = new Date(h.getFullYear(), h.getMonth() - 11 + i, 1);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0'); });
+  }
+
+  // Resumo de um mês (município × motivo × serviço × equipe × eletricista): é o que o mensal precisa para filtrar.
+  function resumir(lista){
+    const m = new Map();
+    lista.forEach(x => {
+      const k = [x.muni, x.motivo, x.tipo, x.equipe, x.elet].join('¦');
+      const v = m.get(k) || m.set(k, {muni:x.muni, motivo:x.motivo, tipo:x.tipo, equipe:x.equipe, elet:x.elet, t:0, i:0}).get(k);
+      v.t += x.t; v.i += x.i;
+    });
+    return [...m.values()];
+  }
+  // Mês fechado há mais de um mês não muda: fica guardado no navegador para não baixar do banco de novo.
+  async function carregarHistorico(inf){
+    const todos = meses12(), alvo = anoTodo ? todos : todos.slice(-4), fechados = todos.slice(0, -2);
+    for (const m of alvo) {
+      if (hist.has(m)) continue;
+      const chave = 'enelMes:v1:' + m;
+      let r = null;
+      if (fechados.includes(m)) { try { r = JSON.parse(localStorage.getItem(chave)); } catch(e) {} }
+      if (!r) {
+        const lista = visitas(await opFetchMes(m));
+        nomear(lista, inf);
+        r = resumir(lista);
+        if (r.length && fechados.includes(m)) { try { localStorage.setItem(chave, JSON.stringify(r)); } catch(e) {} }
+      }
+      if (r.length) hist.set(m, r);
+      desenharMensal();
+    }
+  }
+
+  // % do informe da Enel no mesmo mês, só quando o filtro existe nos dois lados (centro e município).
+  function doInforme(mes){
+    const m = informe && informe.meses && informe.meses[mes];
+    if (!m || F.motivo || F.tipo || F.equipe || F.elet) return null;
+    const l = m.rows.filter(r => { const muni = sem(r.municipio); return centroDe(muni) && (!F.uo || centroDe(muni) === F.uo) && (!F.muni || muni === F.muni); });
+    return l.length ? { p: l.reduce((a,r) => a + (r.improd ? 1 : 0), 0) / l.length, ate: l.reduce((a,r) => r.dia > a ? r.dia : a, '') } : null;
+  }
+
+  function colunas(itens){
+    const teto = Math.max(META * 1.5, ...itens.map(x => x.p || 0));
+    const temEnel = itens.some(x => x.enel);
+    const base = temEnel ? 36 : 22;
+    return `<div class="dias" style="height:${178 + (temEnel ? 14 : 0)}px"><div class="linha-meta" style="bottom:${base + META / teto * 130}px"></div>` + itens.map(x =>
+      `<div class="dia clic${x.sel ? ' sel' : ''}" ${x.attr} title="${esc(x.dica)}"><small>${x.p == null ? '—' : (x.p*100).toFixed(1).replace('.',',') + '%'}</small>
+        <div class="col ${tom(x.p)}" style="height:${Math.max(2, (x.p || 0) / teto * 130)}px"></div><span>${x.rotulo}</span>${temEnel ? `<em>${x.enel ? 'Enel ' + (x.enel.p*100).toFixed(1).replace('.',',') : ''}</em>` : ''}</div>`).join('') + '</div>';
+  }
+
+  function desenharMensal(){
+    const box = $('enel-mensal'); if (!box || !DADOS) return;
+    const todos = meses12(), alvo = (anoTodo ? todos : todos.slice(-4)).filter(m => hist.has(m));
+    const itens = alvo.map(m => {
+      const linhas = hist.get(m).map(x => ({...x, uo: centroDe(x.muni)}));
+      const v = soma(comMotivo(linhas, null)), p = taxa(v), enel = doInforme(m);
+      return { p, enel, rotulo: rotuloMes(m), sel: m === DADOS.mes, attr: `data-mes="${m}"`,
+        dica: `${rotuloMes(m)}: ${fpct(p)} (${num(v.i)} de ${num(v.t)})` + (enel ? ` · informe da Enel: ${fpct(enel.p)} até ${br(enel.ate)}` : '') };
+    });
+    box.innerHTML = itens.length ? colunas(itens) : '<p class="vazio">Carregando o histórico…</p>';
+  }
+
+  // Semanas seg–dom cortadas no mês, como no informe.
+  function semanas(){
+    const [y,mo] = DADOS.mes.split('-').map(Number);
+    const off = (new Date(y, mo-1, 1).getDay() + 6) % 7, m = new Map();
+    comMotivo(DADOS.mesTodo, null).forEach(x => {
+      const n = Math.floor((+x.dia.slice(8) + off - 1) / 7) + 1;
+      (m.get(n) || m.set(n, []).get(n)).push(x);
+    });
+    return colunas([...m].sort((a,b) => a[0] - b[0]).map(([n,l], idx) => {
+      const v = soma(l), p = taxa(v), dias = l.map(x => x.dia).sort(), d1 = dias[0], d2 = dias[dias.length-1];
+      return { p, rotulo: `${d1.slice(8)}–${d2.slice(8)}`, sel: DADOS.de === d1 && DADOS.ate === d2, attr: `data-de="${d1}" data-ate="${d2}"`,
+        dica: `Semana de ${br(d1)} a ${br(d2)}: ${fpct(p)} (${num(v.i)} de ${num(v.t)})` };
+    }));
+  }
+
+  function matriz(lista){
+    const l = lista.filter(x => x.i && Object.keys(F).every(k => k === 'motivo' || k === 'tipo' || !F[k] || x[k] === F[k]));
+    if (!l.length) return '<p class="vazio">Sem improdutivas neste filtro.</p>';
+    const top = k => agrupa(l, k).map(([n,v]) => [n, soma(v).i]).sort((a,b) => b[1] - a[1]);
+    const tipos = top('tipo').slice(0, 12), motivos = top('motivo');
+    const cel = new Map(); l.forEach(x => { const k = x.tipo + '¦' + x.motivo; cel.set(k, (cel.get(k) || 0) + x.i); });
+    const maior = Math.max(...tipos.flatMap(t => motivos.map(m => cel.get(t[0] + '¦' + m[0]) || 0)));
+    return `<div class="rolagem"><table class="calor"><thead><tr><th>Serviço</th>${motivos.map(m => `<th>${esc(m[0])}</th>`).join('')}<th>Total</th></tr></thead><tbody>` +
+      tipos.map(([t,total]) => `<tr><td title="${esc(t)}">${esc(t)}</td>` + motivos.map(([m]) => {
+        const v = cel.get(t + '¦' + m) || 0, a = v ? .12 + .73 * v / maior : 0;
+        return v ? `<td data-t="${esc(t)}" data-m="${esc(m)}" class="${F.tipo === t && F.motivo === m ? 'sel' : ''}" style="background:rgba(217,96,26,${a.toFixed(2)});color:${a > .55 ? '#fff' : '#1b2e45'}">${num(v)}</td>` : '<td></td>';
+      }).join('') + `<td><b>${num(total)}</b></td></tr>`).join('') + '</tbody></table></div>';
+  }
+
+  function filtros(atual){
+    const lista = (k, nome) => {
+      const vals = [...new Set(atual.filter(x => k !== 'muni' || !F.uo || x.uo === F.uo).map(x => x[k]).concat(F[k] ? [F[k]] : []))]
+        .filter(Boolean).sort((a,b) => a.localeCompare(b, 'pt-BR'));
+      return `<label>${nome}<select data-sel="${k}"><option value="">Todos</option>${vals.map(v => `<option value="${esc(v)}"${F[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
+    };
+    const bt = (d, nome, dica) => `<button type="button" data-divisao="${d}" class="${divisao === d ? 'sel' : ''}" title="${dica}">${nome}</button>`;
+    return `<div class="filtros"><label>Divisão<span class="seg">${bt('cs','Centro de serviço','Crato, Nova Olinda, Altaneira, Santana e Farias Brito dentro de Juazeiro')}${bt('enel','Como a Enel','Crato separado de Juazeiro')}</span></label>` +
+      lista('uo','Centro') + lista('muni','Município') + lista('motivo','Motivo') + lista('tipo','Serviço') + lista('equipe','Equipe') + lista('elet','Eletricista') + '</div>';
+  }
+
   function desenhar(){
     if (!DADOS) return;
+    DADOS.mesTodo.forEach(x => x.uo = centroDe(x.muni));
+    DADOS.anterior.forEach(x => x.uo = centroDe(x.muni));
     const {atual, anterior, de, ate, rotuloAnt, dias} = DADOS;
     const base = comMotivo(atual, null), s = soma(base), p = taxa(s);
     const ant = soma(comMotivo(anterior, null)), pa = taxa(ant);
@@ -10703,7 +10838,7 @@ document.addEventListener('visibilitychange', () => {
       ${F.motivo ? `<div class="kpi"><span>Das improdutivas</span><strong>${fpct(taxa({t: soma(atual.filter(x => passa(x, 'motivo'))).i, i: s.i}))}</strong><em>são por este motivo</em></div>` : `<div class="kpi ${acima ? 'ruim' : 'bom'}"><span>Acima da meta</span><strong>${num(acima)}</strong><em>${acima ? 'improdutivas a mais que o permitido' : 'dentro da meta'}</em></div>`}
       <div class="kpi ${delta == null ? '' : delta > 0 ? 'ruim' : 'bom'}"><span>Vs mês anterior</span><strong>${delta == null ? '—' : (delta > 0 ? '▲ +' : '▼ ') + delta.toFixed(2).replace('.',',') + ' p.p.'}</strong><em>${rotuloAnt}: ${fpct(pa)}</em></div></div>`;
 
-    const centros = Object.keys(CENTROS).map(c => {
+    const centros = Object.keys(DIVISOES[divisao].centros).map(c => {
       const v = soma(comMotivo(atual, 'uo').filter(x => x.uo === c)), q = taxa(v);
       return `<div class="centro ${tom(q)}${F.uo === c ? ' sel' : ''}" data-f="uo" data-v="${c}"><span>${c}</span><strong>${fpct(q)}</strong>
         <div class="trilho"><div class="cheio" style="width:${Math.min(100, (q || 0) / 0.30 * 100)}%"></div><i style="left:${META / 0.30 * 100}%"></i></div>
@@ -10737,8 +10872,10 @@ document.addEventListener('visibilitychange', () => {
       lista.slice(0, 300).map(x => `<tr><td>${br(x.dia)}</td><td>${esc(x.os)}</td><td>${esc(x.cliente)}</td><td>${esc(x.muni)}</td><td>${esc(x.elet)}</td><td>${esc(x.equipe)}</td><td>${esc(x.tipo)}</td><td>${esc(x.motivo)}</td><td>${esc(x.retorno)}</td></tr>`).join('') + '</tbody></table>';
 
     const card = (t, sub, html, cls) => `<section class="card ${cls || ''}"><h3>${t}</h3><p>${sub}</p>${html}</section>`;
-    $('enel-corpo').innerHTML = (chips ? `<div class="chips">${chips}</div>` : '') + kpis +
+    $('enel-corpo').innerHTML = filtros(atual) + (chips ? `<div class="chips">${chips}<button class="chip" id="enel-limpar">Limpar tudo</button></div>` : '') + kpis +
       `<div class="centros">${centros}</div>` +
+      card('Acompanhamento mensal', `Calculado no e-order, com os filtros acima. “Enel” é o número do informe no mesmo mês (aparece quando o filtro é só de centro ou município). Clique num mês para abrir. <button class="chip" id="enel-ano">${anoTodo ? 'Só os últimos 4 meses' : 'Ver os últimos 12 meses'}</button>`, '<div id="enel-mensal"></div>') +
+      card('Visão semanal', 'Semanas de segunda a domingo dentro do mês escolhido. Clique numa semana para filtrar; clique de novo para voltar ao mês.', semanas()) +
       card('Evolução diária', `% de improdutivas por dia, de ${br(de)} a ${br(ate)}. A linha tracejada é a meta.`, grafico) +
       '<h2>Principais ofensores</h2><div class="grade">' +
         card('Motivos', 'Quantidade e participação no total de improdutivas. Clique para filtrar.', barras('motivo', atual)) +
@@ -10746,9 +10883,11 @@ document.addEventListener('visibilitychange', () => {
         card('Eletricistas', 'Os 10 com mais improdutivas e o % de cada um.', barras('elet', atual)) +
         card('Equipes', 'As 10 com mais improdutivas e o % de cada uma.', barras('equipe', atual)) +
         card('Municípios', 'Os 10 com mais improdutivas e o % de cada um.', barras('muni', atual)) + '</div>' +
+      card('Tipo de serviço × motivo', 'Quantidade de improdutivas em cada combinação. Clique num quadro para filtrar o painel pelos dois.', matriz(atual)) +
       card('Todos os eletricistas', 'Clique no título para ordenar ou no nome para filtrar o painel. O nome vem do informe da Enel; onde a Enel não informa o nome, aparece “(sem eletricista)” com a equipe. Ordens que ainda não estão no informe levam o eletricista que responde pela maioria das ordens da equipe.', `<div class="rolagem">${tabEl}</div>`) +
       card('Todas as equipes', 'Clique no título para ordenar ou na equipe para filtrar o painel.', `<div class="rolagem">${tabEq}</div>`) +
       card('Ordens improdutivas', `${num(lista.length)} no filtro${lista.length > 300 ? ' · mostrando as 300 mais recentes (o CSV leva todas)' : ''}. <button class="chip" id="enel-csv">⬇ Baixar CSV</button>`, `<div class="rolagem">${tabOs}</div>`);
+    desenharMensal();
   }
 
   function baixarCsv(){
@@ -10761,6 +10900,16 @@ document.addEventListener('visibilitychange', () => {
 
   $('enel-corpo').addEventListener('click', e => {
     if (e.target.id === 'enel-csv') return baixarCsv();
+    if (e.target.id === 'enel-limpar') { Object.keys(F).forEach(k => F[k] = ''); return desenhar(); }
+    if (e.target.id === 'enel-ano') { anoTodo = !anoTodo; desenhar(); return carregarHistorico(informe); }
+    const dv = e.target.closest('[data-divisao]');
+    if (dv) { divisao = dv.dataset.divisao; localStorage.setItem('enelDivisao', divisao); F.uo = ''; return desenhar(); }
+    const mm = e.target.closest('[data-mes]');
+    if (mm) { const sm = $('enel-mes'); sm.value = mm.dataset.mes; return sm.onchange(); }
+    const sm = e.target.closest('[data-de]');
+    if (sm) { const mesmo = sm.classList.contains('sel'); $('enel-de').value = mesmo ? '' : sm.dataset.de; $('enel-dia').value = mesmo ? '' : sm.dataset.ate; return window.enelCarregar(); }
+    const t = e.target.closest('[data-t]');
+    if (t) { const mesmo = F.tipo === t.dataset.t && F.motivo === t.dataset.m; F.tipo = mesmo ? '' : t.dataset.t; F.motivo = mesmo ? '' : t.dataset.m; return desenhar(); }
     const o = e.target.closest('[data-ord]');
     if (o) { const c = o.dataset.ord; ordem = {col:c, asc: ordem.col === c ? !ordem.asc : ['equipe','sup','uo','motivo'].includes(c)}; return desenhar(); }
     const oe = e.target.closest('[data-orde]');
@@ -10769,10 +10918,18 @@ document.addEventListener('visibilitychange', () => {
     if (f) { F[f.dataset.f] = F[f.dataset.f] === f.dataset.v ? '' : f.dataset.v; desenhar(); }
   });
 
+  $('enel-corpo').addEventListener('change', e => {
+    const k = e.target.dataset.sel;
+    if (!k) return;
+    F[k] = e.target.value;
+    if (k === 'uo') F.muni = '';
+    desenhar();
+  });
+
   window.enelCarregar = async function(){
     const meu = ++pedido;
     const selMes = $('enel-mes'), selDe = $('enel-de'), selAte = $('enel-dia');
-    const meses = opMesesDisponiveis().map(m => m.key);
+    const meses = meses12();
     if (!selMes.options.length) {
       selMes.innerHTML = meses.map(m => `<option value="${m}">${m.split('-').reverse().join('/')}</option>`).join('');
       selMes.value = meses[meses.length-1];
@@ -10792,11 +10949,14 @@ document.addEventListener('visibilitychange', () => {
     const opts = dias.map(d => `<option value="${d}">${br(d)}</option>`).join('');
     selDe.innerHTML = opts; selAte.innerHTML = opts; selDe.value = de; selAte.value = ate;
     const d1 = de.slice(8), d2 = ate.slice(8);
-    DADOS = { mes, de, ate, dias: dias.filter(d => d >= de && d <= ate),
+    hist.set(mes, resumir(todas));
+    if (mesAnt && anteriores.length) hist.set(mesAnt, resumir(anteriores));
+    DADOS = { mes, de, ate, mesTodo: todas, dias: dias.filter(d => d >= de && d <= ate),
       atual: todas.filter(x => x.dia >= de && x.dia <= ate),
       anterior: mesAnt ? anteriores.filter(x => x.dia.slice(8) >= d1 && x.dia.slice(8) <= d2) : [],
-      rotuloAnt: mesAnt ? `${d1} a ${d2}/${mesAnt.slice(5)}` : 'sem mês anterior' };
+      rotuloAnt: mesAnt ? `${d1} a ${String(Math.min(+d2, new Date(+mesAnt.slice(0,4), +mesAnt.slice(5), 0).getDate())).padStart(2,'0')}/${mesAnt.slice(5)}` : 'sem mês anterior' };
     desenhar();
+    carregarHistorico(inf).catch(e => console.warn('Histórico mensal', e));
   };
 })();
 </script>
