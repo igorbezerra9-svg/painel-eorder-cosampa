@@ -486,6 +486,7 @@ def _criar_bot_controle(*args, **kw):
             self._plog("📤 Exportando TdCs (controle)...")
             achou = False
             for tentativa in range(1, 5):
+                self._fechar_aviso_limite()      # o aviso pode chegar atrasado
                 self._click(base.XP_TRES_PONTOS_EXPORT_TDC, timeout=20)
                 for _ in range(12):                      # a lista grande demora pra renderizar o menu: espera até ~12s
                     time.sleep(1)
@@ -508,6 +509,12 @@ def _criar_bot_controle(*args, **kw):
             self._datas_resultado(de.strftime("%d/%m/%Y"), ate.strftime("%d/%m/%Y"))
             self._buscar_tdc()
             self._esperar_sem_carregando()
+            # De madrugada a busca demora e o "Carregando" some antes do resultado: o aviso de limite surgia depois e
+            # travava o menu Exportar. Espera o aviso ou o total da lista aparecerem (até 4 min) antes de seguir.
+            limite = time.time() + 240
+            while time.time() < limite and not self._aviso_limite_presente() and self._total_da_lista() is None:
+                time.sleep(3)
+            time.sleep(3)
             self._fechar_aviso_limite()
             total_lista = self._total_da_lista()
             self._plog(f"📋 A busca encontrou {total_lista if total_lista is not None else '?'} TdCs")
