@@ -10593,6 +10593,7 @@ document.addEventListener('visibilitychange', () => {
     'MILAGRES':['MILAGRES','ABAIARA','AURORA','BARRO','BREJO SANTO','JATI','MAURITI','MISSAO VELHA','PENAFORTE','PORTEIRAS'],
     'CAMPOS SALES':['CAMPOS SALES','AIUABA','ANTONINA DO NORTE','ARARIPE','ASSARE','POTENGI','SABOEIRO','SALITRE','TARRAFAS']
   };
+  const MUNI = {}; Object.entries(CENTROS).forEach(([c,l]) => l.forEach(m => MUNI[m] = c));
   const centroDe = m => MUNI[m] || '';
   let hist = new Map(), anoTodo = false;
   const META = 0.1226;
